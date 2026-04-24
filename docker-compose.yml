@@ -1,0 +1,92 @@
+version: "3.9"
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: hc_mongo
+    restart: unless-stopped
+    ports: ["27017:27017"]
+    volumes:
+      - mongo_data:/data/db
+      - ./database/mongodb/seeds:/docker-entrypoint-initdb.d
+    environment:
+      MONGO_INITDB_DATABASE: healthcare
+    networks: [healthcare_net]
+
+  neo4j:
+    image: neo4j:5.18
+    container_name: hc_neo4j
+    restart: unless-stopped
+    ports: ["7474:7474", "7687:7687"]
+    volumes:
+      - neo4j_data:/data
+    environment:
+      NEO4J_AUTH: neo4j/healthcare123
+      NEO4J_PLUGINS: '["apoc"]'
+    networks: [healthcare_net]
+
+  api-gateway:
+    build: { context: ./api-gateway, dockerfile: Dockerfile }
+    container_name: hc_api_gateway
+    restart: unless-stopped
+    ports: ["5000:5000"]
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGO_URI: mongodb://mongo:27017/healthcare
+      JWT_SECRET: ${JWT_SECRET:-change-this-in-production-32chars}
+      JWT_EXPIRES_IN: 7d
+      CLIENT_URL: http://localhost:3000
+      AI_SERVICE_URL: http://ai-service:8000
+      SECURITY_SERVICE_URL: http://security-service:4000
+    depends_on: [mongo]
+    networks: [healthcare_net]
+
+  ai-service:
+    build: { context: ./ai-service, dockerfile: Dockerfile }
+    container_name: hc_ai_service
+    restart: unless-stopped
+    ports: ["8000:8000"]
+    environment:
+      MONGO_URI: mongodb://mongo:27017/healthcare
+      MONGO_DB_NAME: healthcare
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: healthcare123
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      API_GATEWAY_URL: http://api-gateway:5000
+    depends_on: [mongo, neo4j]
+    networks: [healthcare_net]
+
+  security-service:
+    build: { context: ./security-service, dockerfile: Dockerfile }
+    container_name: hc_security
+    restart: unless-stopped
+    ports: ["4000:4000"]
+    environment:
+      SECURITY_PORT: 4000
+      MONGO_URI: mongodb://mongo:27017/healthcare
+      CLIENT_URL: http://api-gateway:5000
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:-change-this-32-char-key-in-prod}
+      PII_HASH_SALT: ${PII_HASH_SALT:-change-this-salt-in-production}
+    volumes:
+      - security_keys:/app/keys
+    depends_on: [mongo]
+    networks: [healthcare_net]
+
+  frontend:
+    build: { context: ./frontend, dockerfile: Dockerfile }
+    container_name: hc_frontend
+    restart: unless-stopped
+    ports: ["3000:80"]
+    depends_on: [api-gateway]
+    networks: [healthcare_net]
+
+volumes:
+  mongo_data:
+  neo4j_data:
+  security_keys:
+
+networks:
+  healthcare_net:
+    driver: bridge

@@ -1,0 +1,70 @@
+# ═══════════════════════════════════════════════════════════════════
+# ngrok Configuration — Agentic Healthcare Platform
+# ═══════════════════════════════════════════════════════════════════
+#
+# SETUP STEPS:
+#   1. Install ngrok:   brew install ngrok  OR  snap install ngrok
+#   2. Authenticate:    ngrok config add-authtoken YOUR_AUTHTOKEN
+#   3. Copy this file:  cp ngrok.yml ~/.config/ngrok/ngrok.yml
+#   4. Start all:       ngrok start --all
+#
+# OR start individually:
+#   ngrok http 3000  ← frontend
+#   ngrok http 5000  ← api-gateway
+#   ngrok http 8000  ← ai-service
+#
+# Get your authtoken at: https://dashboard.ngrok.com/get-started/your-authtoken
+# ═══════════════════════════════════════════════════════════════════
+
+version: "3"
+
+# Replace with your ngrok authtoken
+authtoken: YOUR_NGROK_AUTHTOKEN_HERE
+
+# Optional: fixed subdomains (requires ngrok paid plan)
+# tunnels:
+#   frontend:
+#     proto: http
+#     addr: 3000
+#     subdomain: hc-frontend       # → https://hc-frontend.ngrok.io
+#   api-gateway:
+#     proto: http
+#     addr: 5000
+#     subdomain: hc-api            # → https://hc-api.ngrok.io
+#   ai-service:
+#     proto: http
+#     addr: 8000
+#     subdomain: hc-ai             # → https://hc-ai.ngrok.io
+
+# Free plan (random URLs):
+tunnels:
+  frontend:
+    proto: http
+    addr: 3000
+    inspect: true
+    bind_tls: true
+
+  api-gateway:
+    proto: http
+    addr: 5000
+    inspect: true
+    bind_tls: true
+    # Allow cross-origin headers from React frontend
+    request_header:
+      add:
+        - "ngrok-skip-browser-warning: true"
+
+  ai-service:
+    proto: http
+    addr: 8000
+    inspect: true
+    bind_tls: true
+    request_header:
+      add:
+        - "ngrok-skip-browser-warning: true"
+
+  # Optional: expose Neo4j browser (for debugging)
+  # neo4j:
+  #   proto: http
+  #   addr: 7474
+  #   inspect: false

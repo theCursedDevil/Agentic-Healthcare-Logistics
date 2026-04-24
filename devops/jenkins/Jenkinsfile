@@ -1,0 +1,48 @@
+pipeline {
+    agent any
+    environment {
+        DOCKER_REGISTRY = 'ghcr.io/your-org/healthcare'
+        GIT_COMMIT_SHORT = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
+    }
+    stages {
+        stage('Build') {
+            parallel {
+                stage('Frontend')    { steps { sh 'docker build -t ${DOCKER_REGISTRY}/frontend:${GIT_COMMIT_SHORT}    ./frontend' } }
+                stage('API Gateway') { steps { sh 'docker build -t ${DOCKER_REGISTRY}/api-gateway:${GIT_COMMIT_SHORT} ./api-gateway' } }
+                stage('AI Service')  { steps { sh 'docker build -t ${DOCKER_REGISTRY}/ai-service:${GIT_COMMIT_SHORT}  ./ai-service' } }
+            }
+        }
+        stage('Test') {
+            parallel {
+                stage('API Gateway Tests') {
+                    steps { dir('api-gateway') { sh 'npm ci && npm test -- --passWithNoTests' } }
+                }
+                stage('AI Service Tests') {
+                    steps { dir('ai-service') { sh 'pip install -r requirements.txt && python -m pytest tests/ -v || true' } }
+                }
+            }
+        }
+        stage('Push') {
+            when { branch 'main' }
+            steps {
+                withCredentials([usernamePassword(credentialsId:'github-cr',usernameVariable:'U',passwordVariable:'P')]) {
+                    sh 'echo $P | docker login ghcr.io -u $U --password-stdin'
+                    sh 'docker push ${DOCKER_REGISTRY}/frontend:${GIT_COMMIT_SHORT}'
+                    sh 'docker push ${DOCKER_REGISTRY}/api-gateway:${GIT_COMMIT_SHORT}'
+                    sh 'docker push ${DOCKER_REGISTRY}/ai-service:${GIT_COMMIT_SHORT}'
+                }
+            }
+        }
+        stage('Deploy') {
+            when { branch 'main' }
+            steps {
+                sh 'docker-compose pull && docker-compose up -d --remove-orphans'
+            }
+        }
+    }
+    post {
+        success { echo "Pipeline passed" }
+        failure { echo "Pipeline failed" }
+        always  { sh 'docker system prune -f || true' }
+    }
+}

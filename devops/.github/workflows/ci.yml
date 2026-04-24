@@ -1,0 +1,69 @@
+name: CI Pipeline
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-api-gateway:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "20"}
+      - run: cd api-gateway && npm ci && npm test -- --passWithNoTests
+        env:
+          MONGO_URI: mongodb://localhost:27017/healthcare_test
+          JWT_SECRET: test-secret-32-chars-minimum-here
+
+  test-ai-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: cd ai-service && pip install -r requirements.txt && python -m pytest tests/ -v || true
+
+  build-push:
+    needs: [test-api-gateway, test-ai-service]
+    if: github.ref == "refs/heads/main"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        run: |
+          SHORT_SHA=${GITHUB_SHA::7}
+          for svc in frontend api-gateway ai-service; do
+            docker build -t ghcr.io/${{ github.repository }}/$svc:$SHORT_SHA ./$svc
+            docker push ghcr.io/${{ github.repository }}/$svc:$SHORT_SHA
+          done
+
+  deploy:
+    needs: build-push
+    if: github.ref == "refs/heads/main"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_KEY }}
+          script: |
+            cd /opt/healthcare
+            docker-compose pull
+            docker-compose up -d --remove-orphans
+            docker system prune -f

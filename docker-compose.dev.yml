@@ -1,0 +1,43 @@
+version: "3.9"
+# Development overrides — hot reload, exposed ports, no resource limits
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  api-gateway:
+    command: npm run dev
+    volumes:
+      - ./api-gateway:/app
+      - /app/node_modules
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: debug
+
+  ai-service:
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./ai-service:/app
+    environment:
+      DEBUG: "True"
+      LOG_LEVEL: DEBUG
+
+  security-service:
+    command: npm run dev
+    volumes:
+      - ./security-service:/app
+      - /app/node_modules
+
+  # Expose Neo4j browser in dev
+  neo4j:
+    ports: ["7474:7474", "7687:7687"]
+
+  # MongoDB Express for visual DB browsing
+  mongo-express:
+    image: mongo-express
+    container_name: hc_mongo_express
+    ports: ["8081:8081"]
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongo
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin123
+    depends_on: [mongo]
+    networks: [healthcare_net]

@@ -1,0 +1,68 @@
+version: "3.9"
+# Standalone database stack — run independently for development/testing
+# Usage: docker-compose -f docker-compose.db.yml up -d
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: hc_mongo
+    restart: unless-stopped
+    ports: ["27017:27017"]
+    volumes:
+      - mongo_data:/data/db
+      - ./mongodb/seeds:/seeds
+    environment:
+      MONGO_INITDB_DATABASE: healthcare
+    networks: [db_net]
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo-express:
+    image: mongo-express:latest
+    container_name: hc_mongo_ui
+    restart: unless-stopped
+    ports: ["8081:8081"]
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongo
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin123
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: "true"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks: [db_net]
+
+  neo4j:
+    image: neo4j:5.18
+    container_name: hc_neo4j
+    restart: unless-stopped
+    ports:
+      - "7474:7474"   # Neo4j Browser
+      - "7687:7687"   # Bolt protocol
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+      - ./neo4j/cypher:/var/lib/neo4j/import
+    environment:
+      NEO4J_AUTH: neo4j/healthcare123
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_dbms_memory_heap_initial__size: 256m
+      NEO4J_dbms_memory_heap_max__size: 512m
+    networks: [db_net]
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "healthcare123", "RETURN 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  mongo_data:
+  neo4j_data:
+  neo4j_logs:
+
+networks:
+  db_net:
+    driver: bridge
