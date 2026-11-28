@@ -134,15 +134,18 @@ healthcare-logistics/
 │       ├── routing_queries.cypher  Shortest-path + reachability queries
 │       └── accommodation.cypher    Free bed availability queries
 │
+├── .github/workflows/
+│   └── ci.yml                  GitHub Actions CI/CD
 ├── devops/
 │   ├── jenkins/Jenkinsfile      Build → Test → Push → Deploy pipeline
-│   ├── .github/workflows/ci.yml GitHub Actions CI/CD
 │   └── nginx/nginx.conf         Reverse proxy (frontend + API + WebSocket)
 │
 ├── ngrok.yml                   Multi-tunnel config (frontend + api + ai-service)
 ├── docker-compose.yml          Full production stack (6 containers)
 ├── docker-compose.dev.yml      Dev overrides (hot reload + Mongo Express)
 ├── Makefile                    One-command dev workflow
+├── package.json                Root dev/test runner scripts
+├── LICENSE                     MIT License
 ├── .env.example                Root secrets template
 └── README.md                   This file
 ```
@@ -495,7 +498,7 @@ Located at `devops/jenkins/Jenkinsfile`. Stages:
 
 ### GitHub Actions
 
-Located at `devops/.github/workflows/ci.yml`. Triggers on push to `main`/`develop` and PRs.
+Located at `.github/workflows/ci.yml`. Triggers on push to `main`/`develop` and PRs.
 
 ---
 
@@ -506,7 +509,7 @@ Located at `devops/.github/workflows/ci.yml`. Triggers on push to `main`/`develo
 | **System Architect** | Backend & DevOps | Microservice architecture, Node.js API Gateway, Jenkins CI/CD, Nginx reverse proxy, environment config |
 | **AI & Data Science Lead** | Logic & Optimisation | LangGraph multi-agent workflow, Python FastAPI, Neo4j graph design, patient routing algorithms, scam detection |
 | **Security & Cloud Engineer** | Identity & Compliance | AES-256 PII encryption, Aadhaar/Aadhar identity, RSA QR token generation, JWT middleware, immutable audit log |
-| **Frontend & Product Lead** | UI/UX & Agile | Jira Scrum Master, React.js accessible UI, OpenAI Whisper voice, Bhashini multilingual, WebSocket streaming |
+| **Frontend & Product Lead** | UI/UX & Agile | React.js accessible UI, OpenAI Whisper voice, Bhashini multilingual, WebSocket streaming, Agile coordination |
 
 ---
 

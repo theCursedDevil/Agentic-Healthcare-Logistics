@@ -1,0 +1,23 @@
+{
+  "name": "agentic-healthcare-logistics",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered MERN + FastAPI platform for zero-middleman healthcare logistics and autonomous care coordination",
+  "license": "MIT",
+  "scripts": {
+    "start:gateway": "cd api-gateway && npm start",
+    "dev:gateway": "cd api-gateway && npm run dev",
+    "start:security": "cd security-service && npm start",
+    "dev:security": "cd security-service && npm run dev",
+    "start:frontend": "cd frontend && npm start",
+    "start:ai": "cd ai-service && python3 main.py",
+    "dev": "concurrently \"npm run dev:gateway\" \"npm run dev:security\" \"npm run start:frontend\" \"npm run start:ai\"",
+    "start": "concurrently \"npm run start:gateway\" \"npm run start:security\" \"npm run start:frontend\" \"npm run start:ai\"",
+    "test:gateway": "cd api-gateway && npm test",
+    "test:ai": "cd ai-service && python3 -m pytest tests/ -v",
+    "test": "npm run test:gateway && npm run test:ai"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
