@@ -107,7 +107,7 @@ async def get_hospital_info(hospital_name: str) -> dict:
             {"$text": {"$search": hospital_name}},
             {"_id": 0}
         )
-        await client.close()
+        client.close()
         if doc:
             return doc
     except Exception as e:

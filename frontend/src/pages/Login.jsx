@@ -29,7 +29,6 @@ export default function LoginPage() {
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'patient',
     phone: '',
   });
 
@@ -398,31 +397,16 @@ export default function LoginPage() {
                     />
                   </div>
 
-                  <div className="form-grid-2">
-                    <div>
-                      <label className="field-label" htmlFor="reg-phone">Phone (optional)</label>
-                      <input
-                        id="reg-phone"
-                        className="field-input"
-                        type="tel"
-                        placeholder="+91 9876543210"
-                        value={regForm.phone}
-                        onChange={e => setRegForm(p => ({ ...p, phone: e.target.value }))}
-                      />
-                    </div>
-                    <div>
-                      <label className="field-label" htmlFor="reg-role">Account type</label>
-                      <select
-                        id="reg-role"
-                        className="field-input"
-                        value={regForm.role}
-                        onChange={e => setRegForm(p => ({ ...p, role: e.target.value }))}
-                      >
-                        <option value="patient">Patient</option>
-                        <option value="doctor">Doctor</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    </div>
+                  <div>
+                    <label className="field-label" htmlFor="reg-phone">Phone (optional)</label>
+                    <input
+                      id="reg-phone"
+                      className="field-input"
+                      type="tel"
+                      placeholder="+91 9876543210"
+                      value={regForm.phone}
+                      onChange={e => setRegForm(p => ({ ...p, phone: e.target.value }))}
+                    />
                   </div>
 
                   <div className="form-grid-2">

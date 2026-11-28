@@ -4,6 +4,7 @@ Called before the graph runs to customise the pipeline order if needed.
 """
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage
+from app.graph.state_schema import PatientJourneyState
 from config import get_settings
 from loguru import logger
 
@@ -62,9 +63,21 @@ Determine the optimal agent sequence.
             HumanMessage(content=prompt),
         ])
         import json
-        sequence = json.loads(response.content.strip())
+        raw = response.content.strip()
+        if raw.startswith("```"):
+            raw = raw.strip("`").removeprefix("json").strip()
+        sequence = json.loads(raw)
         logger.info(f"Orchestrator selected sequence: {sequence}")
         return sequence
     except Exception as e:
         logger.warning(f"Orchestrator LLM failed ({e}), using default sequence")
         return default_sequence
+
+
+async def orchestrator_node(state: PatientJourneyState) -> PatientJourneyState:
+    """LangGraph entry node that records orchestration planning."""
+    logger.info(f"[{state['job_id']}] Orchestrator started")
+    state["current_agent"] = "orchestrator"
+    await determine_agent_sequence(state)
+    state["completed_agents"].append("orchestrator")
+    return state

@@ -274,7 +274,17 @@ export default function HospitalEntry() {
 
                 {/* QR */}
                 <div style={{ position: 'relative' }}>
-                  <QRDisplay value={`HC-FASTPASS:${selected.token}:${selected.itineraryId}:${selected.patientName}`} size={210} />
+                  <QRDisplay
+                    value={JSON.stringify({
+                      token: selected.token,
+                      signature: selected.signature || null,
+                      itineraryId: selected.itineraryId,
+                      hospital: selected.hospitalName,
+                      patient: selected.patientName,
+                      appointmentDate: selected.appointmentDate,
+                    })}
+                    size={210}
+                  />
                   {selected.status !== 'valid' && (
                     <div style={{
                       position: 'absolute', inset: 0,

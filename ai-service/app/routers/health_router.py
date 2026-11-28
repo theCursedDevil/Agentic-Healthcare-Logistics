@@ -37,7 +37,7 @@ async def detailed_health():
     try:
         client = AsyncIOMotorClient(settings.MONGO_URI, serverSelectionTimeoutMS=2000)
         await client.admin.command("ping")
-        await client.close()
+        client.close()
         results["mongodb"] = "ok"
     except Exception as e:
         results["mongodb"] = f"error: {str(e)[:60]}"

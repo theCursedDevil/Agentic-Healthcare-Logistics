@@ -17,9 +17,14 @@ async def _query_mongo(hospital: str) -> list[AccommodationOption]:
         db     = client[settings.MONGO_DB_NAME]
         cursor = db.accommodations.find(
             {"nearby_hospitals": {"$regex": hospital, "$options": "i"}, "verified": True},
+            {"_id": 0},
         ).limit(5)
         docs = await cursor.to_list(length=5)
-        await client.close()
+        client.close()
+        for idx, doc in enumerate(docs, start=1):
+            doc.setdefault("id", idx)
+            if "distance" not in doc and "distance_km" in doc:
+                doc["distance"] = f"{doc['distance_km']} km"
         return docs if docs else []
     except Exception as e:
         logger.warning(f"MongoDB accommodation query failed: {e}")

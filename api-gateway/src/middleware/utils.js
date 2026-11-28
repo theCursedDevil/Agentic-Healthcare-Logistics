@@ -85,8 +85,10 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // Default
-  res.status(err.status || 500).json({
-    message: err.message || 'Internal server error',
+  const status = err.status || 500;
+  const isProd = process.env.NODE_ENV === 'production';
+  res.status(status).json({
+    message: isProd && status >= 500 ? 'Internal server error' : (err.message || 'Internal server error'),
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };

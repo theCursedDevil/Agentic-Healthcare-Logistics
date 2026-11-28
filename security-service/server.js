@@ -32,20 +32,41 @@ app.get("/public-key", (_, res) => {
 
 // Aadhaar identity verification
 app.post("/verify/aadhaar", async (req, res) => {
-  const { aadhaarNumber, patientId } = req.body;
-  const result = await verifyAadhaar(aadhaarNumber);
-  await log({ userId: patientId, action: "AADHAAR_VERIFIED", severity: result.verified ? "info" : "warn",
-               ipAddress: req.ip, metadata: { aadhaarLast4: result.aadhaarLast4 } });
-  res.json(result);
+  try {
+    const { aadhaarNumber, patientId } = req.body || {};
+    if (!aadhaarNumber) {
+      return res.status(400).json({ error: "aadhaarNumber is required" });
+    }
+    const result = await verifyAadhaar(aadhaarNumber);
+    await log({
+      userId: patientId,
+      action: "AADHAAR_VERIFIED",
+      severity: result.verified ? "info" : "warn",
+      ipAddress: req.ip,
+      metadata: { aadhaarLast4: result.aadhaarLast4 },
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Issue a Fast Pass token
 app.post("/token/issue", async (req, res) => {
   try {
+    const { patientId, hospitalName, itineraryId } = req.body || {};
+    if (!patientId || !hospitalName || !itineraryId) {
+      return res.status(400).json({ error: "patientId, hospitalName, and itineraryId are required" });
+    }
     const tokenData = issueToken(req.body);
-    await log({ userId: req.body.patientId, action: "FASTPASS_ISSUED",
-                resource: "FastPass", resourceId: tokenData.token,
-                ipAddress: req.ip, severity: "info" });
+    await log({
+      userId: patientId,
+      action: "FASTPASS_ISSUED",
+      resource: "FastPass",
+      resourceId: tokenData.token,
+      ipAddress: req.ip,
+      severity: "info",
+    });
     res.json(tokenData);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -54,19 +75,33 @@ app.post("/token/issue", async (req, res) => {
 
 // Validate / scan a Fast Pass token
 app.post("/token/validate", async (req, res) => {
-  const { payload, signature } = req.body;
-  const result = validateToken(payload, signature);
-  await log({ action: "FASTPASS_SCANNED", resource: "FastPass",
-               resourceId: payload?.token, ipAddress: req.ip,
-               severity: result.valid ? "info" : "warn",
-               metadata: { valid: result.valid, reason: result.reason } });
-  res.json(result);
+  try {
+    const { payload, signature } = req.body || {};
+    if (!payload || !signature) {
+      return res.status(400).json({ valid: false, reason: "MISSING_PAYLOAD_OR_SIGNATURE" });
+    }
+    const result = validateToken(payload, signature);
+    await log({
+      action: "FASTPASS_SCANNED",
+      resource: "FastPass",
+      resourceId: payload?.token,
+      ipAddress: req.ip,
+      severity: result.valid ? "info" : "warn",
+      metadata: { valid: result.valid, reason: result.reason },
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ valid: false, reason: err.message });
+  }
 });
 
 // Sign arbitrary payload
 app.post("/sign", async (req, res) => {
   try {
-    const { payload } = req.body;
+    const { payload } = req.body || {};
+    if (!payload) {
+      return res.status(400).json({ error: "payload is required" });
+    }
     const signature = signPayload(typeof payload === "string" ? payload : JSON.stringify(payload));
     res.json({ signature });
   } catch (err) {
@@ -74,5 +109,7 @@ app.post("/sign", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`[SecurityService] Running on port ${PORT}`));
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`[SecurityService] Running on port ${PORT}`));
+}
 module.exports = app;

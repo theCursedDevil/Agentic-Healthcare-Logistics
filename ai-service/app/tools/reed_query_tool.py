@@ -26,7 +26,10 @@ async def find_patient_itineraries(patient_id: str, limit: int = 5) -> list[dict
              "transport": 1, "accommodation": 1}
         ).sort("appointmentDate", -1).limit(limit)
         docs = await cursor.to_list(length=limit)
-        await client.close()
+        client.close()
+        for d in docs:
+            if "_id" in d:
+                d["_id"] = str(d["_id"])
         return docs
     except Exception as e:
         logger.warning(f"reed_query: itinerary lookup failed: {e}")
@@ -42,7 +45,9 @@ async def find_active_fast_pass(patient_id: str) -> dict | None:
             {"userId": patient_id, "status": "valid"},
             sort=[("createdAt", -1)]
         )
-        await client.close()
+        client.close()
+        if doc and "_id" in doc:
+            doc["_id"] = str(doc["_id"])
         return doc
     except Exception as e:
         logger.warning(f"reed_query: fast pass lookup failed: {e}")
@@ -56,10 +61,11 @@ async def find_accommodation_by_hospital(hospital_name: str) -> list[dict]:
         db     = client[settings.MONGO_DB_NAME]
         cursor = db.accommodations.find(
             {"nearby_hospitals": {"$regex": hospital_name, "$options": "i"},
-             "verified": True}
+             "verified": True},
+            {"_id": 0}
         ).limit(5)
         docs = await cursor.to_list(length=5)
-        await client.close()
+        client.close()
         return docs
     except Exception as e:
         logger.warning(f"reed_query: accommodation lookup failed: {e}")
@@ -75,7 +81,7 @@ async def get_hospital_record(hospital_name: str) -> dict | None:
             {"$text": {"$search": hospital_name}},
             {"_id": 0}
         )
-        await client.close()
+        client.close()
         return doc
     except Exception as e:
         logger.warning(f"reed_query: hospital lookup failed: {e}")
@@ -90,7 +96,7 @@ async def count_patient_journeys(patient_id: str) -> dict:
         total     = await db.itineraries.count_documents({"userId": patient_id})
         completed = await db.itineraries.count_documents({"userId": patient_id, "status": "completed"})
         passes    = await db.fastpasses.count_documents({"userId": patient_id})
-        await client.close()
+        client.close()
         return {"total": total, "completed": completed, "fastPasses": passes}
     except Exception as e:
         logger.warning(f"reed_query: journey count failed: {e}")

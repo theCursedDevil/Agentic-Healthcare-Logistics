@@ -47,7 +47,10 @@ export const AgentStatusProvider = ({ children }) => {
 
     // WebSocket connection to api-gateway
     const token = localStorage.getItem('hc_token');
-    const ws = new WebSocket(`ws://localhost:5000?token=${token}`);
+    if (!token) return;
+    const defaultWs = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname}:5000/ws`;
+    const wsBase = process.env.REACT_APP_WS_URL || defaultWs;
+    const ws = new WebSocket(`${wsBase}?token=${encodeURIComponent(token)}`);
     wsRef.current = ws;
 
     ws.onopen = () => {

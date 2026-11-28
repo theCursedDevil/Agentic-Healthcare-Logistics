@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const qrcode = require('qrcode');
 const { FastPass } = require('../models/Itinerary');
-const { authMiddleware } = require('../middleware/authMiddleware');
+const { authMiddleware, requireRole } = require('../middleware/authMiddleware');
+const { verifyFastPassHandler } = require('./itineraryRoutes');
 
 /* ── GET /api/fastpass ── */
 router.get('/', authMiddleware, async (req, res) => {
@@ -27,6 +28,9 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
+/* ── POST /api/fastpass/verify ── */
+router.post('/verify', authMiddleware, requireRole(['admin', 'doctor']), verifyFastPassHandler);
+
 /* ── GET /api/fastpass/:id/qr ── Returns QR as data URL ── */
 router.get('/:id/qr', authMiddleware, async (req, res) => {
   try {
@@ -35,9 +39,10 @@ router.get('/:id/qr', authMiddleware, async (req, res) => {
 
     const payload = JSON.stringify({
       token: fastPass.token,
+      signature: fastPass.signature || null,
       itineraryId: fastPass.itineraryId,
-      patient: fastPass.patientName,
       hospital: fastPass.hospitalName,
+      patient: fastPass.patientName,
       appointmentDate: fastPass.appointmentDate,
       issuedAt: fastPass.createdAt,
     });

@@ -58,11 +58,12 @@ function initWebSocket(server) {
   });
 
   // Heartbeat: ping every 30s
-  setInterval(() => {
+  const heartbeat = setInterval(() => {
     wss.clients.forEach(ws => {
       if (ws.readyState === WebSocket.OPEN) ws.ping();
     });
   }, 30000);
+  heartbeat.unref();
 
   logger.info('WebSocket server initialized');
   return wss;

@@ -38,7 +38,6 @@ router.post(
     body('lastName').trim().notEmpty().withMessage('Last name is required'),
     body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
-    body('role').optional().isIn(['patient', 'doctor', 'admin']),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -47,7 +46,7 @@ router.post(
     }
 
     try {
-      const { firstName, lastName, email, password, role, phone, language } = req.body;
+      const { firstName, lastName, email, password, phone, language } = req.body;
 
       const existingUser = await User.findOne({ email });
       if (existingUser) {
@@ -56,7 +55,7 @@ router.post(
 
       const user = await User.create({
         firstName, lastName, email, password,
-        role: role || 'patient',
+        role: 'patient', // public registration is always patient
         phone,
         language: language || 'en-IN',
       });

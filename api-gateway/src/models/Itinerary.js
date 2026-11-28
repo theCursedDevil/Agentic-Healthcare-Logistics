@@ -80,6 +80,9 @@ const fastPassSchema = new mongoose.Schema({
   signature: {
     type: String, // RSA-2048 signature of payload
   },
+  signedPayload: {
+    type: mongoose.Schema.Types.Mixed, // Exact payload signed by security-service
+  },
   hospitalName: { type: String },
   patientName:  { type: String },
   appointmentDate: { type: Date },

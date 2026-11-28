@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const axios = require('axios');
 const { authMiddleware } = require('../middleware/authMiddleware');
+const { emitAgentStatus } = require('../services/websocketService');
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
 
@@ -23,9 +24,18 @@ router.post('/transport', authMiddleware, async (req, res) => {
       return res.status(400).json({ message: 'fromVillage, toHospital, appointmentDate required' });
     }
 
+    emitAgentStatus(req.user._id, 'travel', 'running', `Finding routes ${fromVillage} → ${toHospital}`);
     let data;
     try {
-      data = await proxyToAI('/agents/travel', req.body);
+      data = await proxyToAI('/agents/travel', {
+        from_village: fromVillage,
+        to_hospital: toHospital,
+        appointment_date: appointmentDate,
+        patients_count: patientsCount || 1,
+        special_needs: specialNeeds || '',
+      });
+      emitAgentStatus(req.user._id, 'travel', 'done', 'Routes retrieved');
+      emitAgentStatus(req.user._id, 'scam_detector', 'done', 'Fare verification complete');
     } catch (err) {
       // Fallback mock if AI service is down
       console.warn('AI service unavailable, using fallback transport data');
@@ -73,6 +83,7 @@ router.post('/transport', authMiddleware, async (req, res) => {
           },
         ],
       };
+      emitAgentStatus(req.user._id, 'travel', 'done', 'Routes retrieved (fallback)');
     }
 
     res.json(data);
@@ -85,9 +96,11 @@ router.post('/transport', authMiddleware, async (req, res) => {
 /* ── POST /api/agents/accommodation ── Accommodation Agent ── */
 router.post('/accommodation', authMiddleware, async (req, res) => {
   try {
+    emitAgentStatus(req.user._id, 'accommodation', 'running', `Finding stays near ${req.body.hospital || 'hospital'}`);
     let data;
     try {
       data = await proxyToAI('/agents/accommodation', req.body);
+      emitAgentStatus(req.user._id, 'accommodation', 'done', 'Verified stays retrieved');
     } catch {
       const { hospital } = req.body;
       data = {
@@ -98,6 +111,7 @@ router.post('/accommodation', authMiddleware, async (req, res) => {
           { id: 4, name: 'Seva Mandir Trust', distance: '1.2 km', price: 0, type: 'Dharamshala', rating: 4.0, verified: true, phone: '+91 22 5678 9012', address: 'Trust road, behind hospital', amenities: ['Free meals', 'Prayer hall'] },
         ],
       };
+      emitAgentStatus(req.user._id, 'accommodation', 'done', 'Stays retrieved (fallback)');
     }
     res.json(data);
   } catch (err) {
@@ -108,9 +122,11 @@ router.post('/accommodation', authMiddleware, async (req, res) => {
 /* ── POST /api/agents/triage ── Triage Agent ── */
 router.post('/triage', authMiddleware, async (req, res) => {
   try {
+    emitAgentStatus(req.user._id, 'triage', 'running', 'Reviewing symptoms');
     let data;
     try {
       data = await proxyToAI('/agents/triage', req.body);
+      emitAgentStatus(req.user._id, 'triage', 'done', 'Triage complete');
     } catch {
       data = {
         severity: 'moderate',
@@ -118,6 +134,7 @@ router.post('/triage', authMiddleware, async (req, res) => {
         urgency: 'Within 48 hours',
         notes: 'Based on reported symptoms, recommend consultation within 2 days.',
       };
+      emitAgentStatus(req.user._id, 'triage', 'done', 'Triage complete (fallback)');
     }
     res.json(data);
   } catch (err) {
@@ -152,7 +169,7 @@ router.get('/status', authMiddleware, async (req, res) => {
 });
 
 /* ── GET /api/patients/stats ── Patient dashboard stats ── */
-router.get('/patients/stats', authMiddleware, async (req, res) => {
+const getPatientStats = async (req, res) => {
   try {
     const { Itinerary, FastPass } = require('../models/Itinerary');
     const [itineraries, fastPasses, journeysCompleted] = await Promise.all([
@@ -164,6 +181,9 @@ router.get('/patients/stats', authMiddleware, async (req, res) => {
   } catch (err) {
     res.status(500).json({ message: 'Failed to get stats' });
   }
-});
+};
+
+router.get('/patients/stats', authMiddleware, getPatientStats);
+router.getPatientStats = getPatientStats;
 
 module.exports = router;

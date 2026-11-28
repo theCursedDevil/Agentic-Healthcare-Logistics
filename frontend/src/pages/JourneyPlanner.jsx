@@ -187,10 +187,15 @@ export default function JourneyPlanner() {
 
     try {
       await delay(650);
+      const stayPrice = Number(selectedAccom.price ?? selectedAccom.price_per_night ?? 0);
+      const totalCost = (Number(selectedTransport.fare) || 0) + stayPrice;
       const res = await api.post('/itineraries', {
         ...form,
         transportId: selectedTransport.id,
         accommodationId: selectedAccom.id,
+        transport: selectedTransport,
+        accommodation: selectedAccom,
+        totalCost,
       }).catch(() => ({
         data: {
           itinerary: {
@@ -202,7 +207,8 @@ export default function JourneyPlanner() {
       }));
 
       addLog('Complete', 'Journey saved and Fast Pass is ready.');
-      setItinerary(res.data.itinerary);
+      const created = res.data.itinerary;
+      setItinerary({ ...created, id: created._id || created.id });
       setStep(4);
       toast.success('Journey confirmed! Fast Pass issued.');
     } catch {

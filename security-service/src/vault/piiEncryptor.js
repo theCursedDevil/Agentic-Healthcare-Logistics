@@ -5,13 +5,23 @@
  */
 const crypto = require("crypto");
 
-const ALGORITHM  = "aes-256-gcm";
-const IV_LENGTH  = 16;
-const TAG_LENGTH = 16;
-const KEY_LENGTH = 32;
+const ALGORITHM = "aes-256-gcm";
+const IV_LENGTH = 16;
 
-function deriveKey(secret) {
-  return crypto.createHash("sha256").update(secret).digest();
+function requireEncryptionKey(secret) {
+  const value = secret || process.env.PII_ENCRYPTION_KEY;
+  if (!value || value.length < 16) {
+    throw new Error("PII_ENCRYPTION_KEY must be configured (at least 16 characters)");
+  }
+  return crypto.createHash("sha256").update(value).digest();
+}
+
+function requireHashSalt(salt) {
+  const value = salt || process.env.PII_HASH_SALT;
+  if (!value || value.length < 16) {
+    throw new Error("PII_HASH_SALT must be configured (at least 16 characters)");
+  }
+  return value;
 }
 
 /**
@@ -19,7 +29,7 @@ function deriveKey(secret) {
  */
 function encrypt(plaintext, secret = process.env.PII_ENCRYPTION_KEY) {
   if (!plaintext) return null;
-  const key = deriveKey(secret || "default-insecure-key-change-in-prod");
+  const key = requireEncryptionKey(secret);
   const iv  = crypto.randomBytes(IV_LENGTH);
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
   const encrypted = Buffer.concat([cipher.update(String(plaintext), "utf8"), cipher.final()]);
@@ -28,7 +38,7 @@ function encrypt(plaintext, secret = process.env.PII_ENCRYPTION_KEY) {
     iv:         iv.toString("hex"),
     ciphertext: encrypted.toString("hex"),
     tag:        tag.toString("hex"),
-    v:          1, // version for future key rotation
+    v:          1,
   };
 }
 
@@ -37,7 +47,7 @@ function encrypt(plaintext, secret = process.env.PII_ENCRYPTION_KEY) {
  */
 function decrypt(encryptedObj, secret = process.env.PII_ENCRYPTION_KEY) {
   if (!encryptedObj) return null;
-  const key = deriveKey(secret || "default-insecure-key-change-in-prod");
+  const key = requireEncryptionKey(secret);
   const iv         = Buffer.from(encryptedObj.iv, "hex");
   const ciphertext = Buffer.from(encryptedObj.ciphertext, "hex");
   const tag        = Buffer.from(encryptedObj.tag, "hex");
@@ -50,7 +60,8 @@ function decrypt(encryptedObj, secret = process.env.PII_ENCRYPTION_KEY) {
  * Hash PII for lookup without decrypting (e.g. Aadhaar deduplication)
  */
 function hashForLookup(plaintext, salt = process.env.PII_HASH_SALT) {
-  return crypto.createHmac("sha256", salt || "default-salt")
+  const resolvedSalt = requireHashSalt(salt);
+  return crypto.createHmac("sha256", resolvedSalt)
     .update(String(plaintext))
     .digest("hex");
 }

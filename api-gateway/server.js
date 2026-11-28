@@ -10,8 +10,12 @@ const itineraryRoutes  = require('./src/routes/itineraryRoutes');
 const agentRoutes      = require('./src/routes/agentRoutes');
 const fastPassRoutes   = require('./src/routes/fastPassRoutes');
 
+const { validateEnv } = require('./src/config/env');
+const { authMiddleware } = require('./src/middleware/authMiddleware');
 const { requestLogger, generalLimiter, authLimiter, agentLimiter, errorHandler, notFound, logger } = require('./src/middleware/utils');
 const { initWebSocket } = require('./src/services/websocketService');
+
+validateEnv();
 
 /* ── App setup ─────────────────────────────────────────────────────── */
 const app = express();
@@ -54,7 +58,7 @@ app.use('/api/auth',        authLimiter, authRoutes);
 app.use('/api/itineraries', itineraryRoutes);
 app.use('/api/fastpass',    fastPassRoutes);
 app.use('/api/agents',      agentLimiter, agentRoutes);
-app.use('/api/patients',    agentLimiter, agentRoutes); // stats endpoint lives in agentRoutes
+app.get('/api/patients/stats', agentLimiter, authMiddleware, agentRoutes.getPatientStats);
 
 /* ── 404 + Error handlers ── */
 app.use(notFound);
@@ -88,7 +92,9 @@ const start = async () => {
   });
 };
 
-start();
+if (require.main === module) {
+  start();
+}
 
 /* ── Graceful shutdown ── */
 process.on('SIGTERM', async () => {

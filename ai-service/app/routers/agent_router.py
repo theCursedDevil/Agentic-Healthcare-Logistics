@@ -159,8 +159,16 @@ async def find_transport(req: TransportRequest):
         from app.agents.scam_detector_agent import scam_detector_node
         state_after_travel  = await travel_node(dummy_state)
         state_after_scam    = await scam_detector_node(state_after_travel)
+        options = [
+            {
+                **opt,
+                "standardFare": opt.get("standard_fare"),
+                "scamWarning": opt.get("scam_warning"),
+            }
+            for opt in state_after_scam.get("transport_options", [])
+        ]
         return {
-            "options":    state_after_scam.get("transport_options", []),
+            "options":    options,
             "scam_flags": state_after_scam.get("scam_flags", []),
         }
     except Exception as e:
@@ -187,7 +195,14 @@ async def find_accommodation(req: AccommodationRequest):
             "itinerary_id": None, "fast_pass_token": None, "status": "running",
         }
         state_after = await accommodation_node(dummy_state)
-        return {"options": state_after.get("accommodation_options", [])}
+        options = [
+            {
+                **opt,
+                "price": opt.get("price", opt.get("price_per_night", 0)),
+            }
+            for opt in state_after.get("accommodation_options", [])
+        ]
+        return {"options": options}
     except Exception as e:
         logger.error(f"Accommodation agent error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
