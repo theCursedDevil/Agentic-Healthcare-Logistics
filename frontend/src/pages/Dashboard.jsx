@@ -1,68 +1,58 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Route,
+  QrCode,
+  CheckCircle2,
+  ArrowRight,
+  Train,
+  Bus,
+  Plus,
+  Sparkles,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAgentStatus } from '../context/AgentStatusContext';
 
-/* Stat card */
-const StatCard = ({ label, value, color, icon, sub }) => (
-  <div style={{
-    background: 'var(--bg-card)',
-    border: `1px solid ${color}33`,
-    borderRadius: 'var(--radius-lg)',
-    padding: '1.25rem',
-    position: 'relative',
-    overflow: 'hidden',
-  }}>
+const STATUS_STYLE = {
+  active:    { label: 'Active',    color: 'var(--teal-hover)', bg: 'var(--teal-glow)',   border: 'var(--teal-border)' },
+  pending:   { label: 'Pending',   color: 'var(--amber)',      bg: 'var(--amber-glow)',  border: 'var(--amber-border)' },
+  completed: { label: 'Completed', color: 'var(--text-secondary)', bg: 'var(--bg-subtle)', border: 'var(--border)' },
+  cancelled: { label: 'Cancelled', color: 'var(--red)',        bg: 'var(--red-glow)',    border: 'var(--red-border)' },
+};
+
+const AGENT_STATUS_META = {
+  idle:    { label: 'Ready',   dot: '#94A3B8', text: 'var(--text-muted)' },
+  running: { label: 'Working', dot: 'var(--teal)', text: 'var(--teal-hover)' },
+  done:    { label: 'Done',    dot: 'var(--teal)', text: 'var(--teal-hover)' },
+  error:   { label: 'Alert',   dot: 'var(--red)', text: 'var(--red)' },
+};
+
+const StatCard = ({ label, value, color, bg, icon: Icon, sub }) => (
+  <div className="card" style={{ padding: '1.25rem 1.35rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+    <div>
+      <div style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+        {label}
+      </div>
+      <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.85rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.1 }}>
+        {value}
+      </div>
+      {sub && <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>{sub}</div>}
+    </div>
     <div style={{
-      position: 'absolute', top: 0, right: 0,
-      width: 80, height: 80,
-      background: `radial-gradient(circle at top right, ${color}18, transparent)`,
-    }} />
-    <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>{icon}</div>
-    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-      {label}
+      width: 44, height: 44, borderRadius: 12,
+      background: bg, color,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      flexShrink: 0,
+    }}>
+      <Icon size={21} />
     </div>
-    <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: 700, color, lineHeight: 1 }}>
-      {value}
-    </div>
-    {sub && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>{sub}</div>}
   </div>
 );
 
-/* Agent pill */
-const AgentPill = ({ name, status, color }) => {
-  const statusColor = {
-    idle: 'var(--text-muted)',
-    running: color,
-    done: 'var(--teal)',
-    error: 'var(--red)',
-  }[status] ?? 'var(--text-muted)';
-
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '0.6rem 0.9rem',
-      background: 'var(--bg-secondary)',
-      borderRadius: 'var(--radius)',
-      border: '1px solid var(--border)',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-        <div style={{
-          width: 8, height: 8, borderRadius: '50%',
-          background: statusColor,
-          boxShadow: status === 'running' ? `0 0 8px ${statusColor}` : 'none',
-          animation: status === 'running' ? 'glowPulse 1.2s infinite' : 'none',
-        }} />
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{name}</span>
-      </div>
-      <span style={{ fontSize: '0.7rem', color: statusColor, fontFamily: 'var(--font-mono)' }}>{status}</span>
-    </div>
-  );
-};
-
 export default function Dashboard() {
   const { user, api } = useAuth();
-  const { agentStatus, logs } = useAgentStatus();
+  const { agentStatus } = useAgentStatus();
   const [stats, setStats] = useState({ itineraries: 0, fastPasses: 0, journeysCompleted: 0 });
   const [recentItineraries, setRecentItineraries] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
@@ -77,11 +67,10 @@ export default function Dashboard() {
         setStats(statsRes.data);
         setRecentItineraries(itinRes.data.itineraries ?? []);
       } catch {
-        // fallback to demo data
         setStats({ itineraries: 3, fastPasses: 2, journeysCompleted: 1 });
         setRecentItineraries([
-          { _id: '1', hospitalName: 'AIIMS Mumbai', date: '2024-03-14', status: 'active', transport: 'Train' },
-          { _id: '2', hospitalName: 'KEM Hospital', date: '2024-03-10', status: 'completed', transport: 'Bus' },
+          { _id: '1', hospitalName: 'AIIMS Mumbai', date: '2026-05-14', status: 'active', transport: 'Train' },
+          { _id: '2', hospitalName: 'KEM Hospital', date: '2026-04-28', status: 'completed', transport: 'Bus' },
         ]);
       } finally {
         setLoadingData(false);
@@ -90,168 +79,262 @@ export default function Dashboard() {
     load();
   }, [api]);
 
-  const agentConfig = [
-    { key: 'triage',        label: 'Triage Agent',        color: 'var(--red)' },
-    { key: 'travel',        label: 'Travel Agent',         color: 'var(--amber)' },
-    { key: 'accommodation', label: 'Accommodation Agent',  color: 'var(--purple)' },
-    { key: 'scam_detector', label: 'Scam Detector',        color: 'var(--teal)' },
-    { key: 'security',      label: 'Security Service',     color: 'var(--blue)' },
+  const assistants = [
+    { key: 'triage',        label: 'Symptom Triage' },
+    { key: 'travel',        label: 'Route Finder' },
+    { key: 'scam_detector', label: 'Fare Protection' },
+    { key: 'accommodation', label: 'Stay Finder' },
+    { key: 'security',      label: 'Fast Pass Security' },
   ];
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
     <>
       <style>{`
-        .dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2rem; }
-        .dash-lower { display: grid; grid-template-columns: 1fr 320px; gap: 1.5rem; }
-        @media (max-width: 1100px) { .dash-lower { grid-template-columns: 1fr; } }
-        @media (max-width: 768px) { .dash-grid { grid-template-columns: 1fr 1fr; } }
-        @media (max-width: 480px) { .dash-grid { grid-template-columns: 1fr; } }
+        .dash-stats {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 1rem;
+          margin-bottom: 1.75rem;
+        }
+        .dash-main {
+          display: grid;
+          grid-template-columns: 1.55fr 1fr;
+          gap: 1.5rem;
+          align-items: start;
+        }
+        .dash-actions {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0.9rem;
+          margin-top: 1rem;
+        }
+        @media (max-width: 1024px) {
+          .dash-main { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 720px) {
+          .dash-stats { grid-template-columns: 1fr; }
+          .dash-actions { grid-template-columns: 1fr; }
+        }
       `}</style>
 
-      <div style={{ padding: 'clamp(1rem, 3vw, 2rem)', maxWidth: 1400, margin: '0 auto' }}>
+      <div className="page-shell fade-in-up">
         {/* Header */}
-        <div style={{ marginBottom: '2rem' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
-            Patient Portal
-          </div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.4rem, 2.5vw, 2rem)', fontWeight: 700 }}>
-            Good morning, <span style={{ color: 'var(--teal)' }}>{user?.firstName}</span> 👋
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '0.3rem' }}>
-            Here's your healthcare journey overview
-          </p>
-        </div>
-
-        {/* Stat cards */}
-        <div className="dash-grid">
-          <StatCard label="Itineraries" value={stats.itineraries} color="var(--teal)" icon="◎" sub="Total planned" />
-          <StatCard label="Fast Passes" value={stats.fastPasses} color="var(--amber)" icon="⬢" sub="QR tokens issued" />
-          <StatCard label="Completed" value={stats.journeysCompleted} color="var(--purple)" icon="✓" sub="Journeys done" />
-        </div>
-
-        {/* Lower section */}
-        <div className="dash-lower">
-          {/* Recent Itineraries */}
+        <div className="page-header">
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 700 }}>Recent Itineraries</h2>
-              <Link to="/itineraries" style={{ color: 'var(--teal)', fontSize: '0.8rem', textDecoration: 'none', fontFamily: 'var(--font-mono)' }}>View all →</Link>
-            </div>
+            <div className="page-eyebrow">Patient Overview</div>
+            <h1 className="page-title">
+              {greeting}, {user?.firstName || 'Patient'}
+            </h1>
+            <p className="page-subtitle">
+              Track your upcoming hospital trips, stays, and digital entry passes.
+            </p>
+          </div>
+          <Link to="/journey" className="btn btn-primary">
+            <Plus size={17} /> Plan New Journey
+          </Link>
+        </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {loadingData ? (
-                [1,2,3].map(i => (
-                  <div key={i} style={{ height: 72, background: 'var(--bg-card)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', animation: 'glowPulse 1.5s infinite' }} />
-                ))
-              ) : recentItineraries.length === 0 ? (
-                <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)' }}>
-                  No itineraries yet.{' '}
-                  <Link to="/journey" style={{ color: 'var(--teal)', textDecoration: 'none' }}>Plan your first journey →</Link>
-                </div>
-              ) : recentItineraries.map(it => (
-                <div key={it._id} style={{
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '1rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '1rem',
+        {/* Stat Cards */}
+        <div className="dash-stats">
+          <StatCard
+            label="Planned Trips"
+            value={stats.itineraries}
+            color="var(--teal)"
+            bg="var(--teal-glow)"
+            icon={Route}
+            sub="Total itineraries"
+          />
+          <StatCard
+            label="Fast Passes"
+            value={stats.fastPasses}
+            color="var(--purple)"
+            bg="var(--purple-glow)"
+            icon={QrCode}
+            sub="Active hospital QR passes"
+          />
+          <StatCard
+            label="Completed Visits"
+            value={stats.journeysCompleted}
+            color="var(--blue)"
+            bg="var(--blue-glow)"
+            icon={CheckCircle2}
+            sub="Successful check-ins"
+          />
+        </div>
+
+        {/* Main Grid */}
+        <div className="dash-main">
+          {/* Left: Trips + Quick Actions */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="card" style={{ padding: '1.35rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 700 }}>
+                  Recent Journeys
+                </h2>
+                <Link to="/itineraries" style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                  color: 'var(--teal)', fontSize: '0.84rem', fontWeight: 600, textDecoration: 'none',
                 }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{it.hospitalName}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)' }}>{it.transport}</span>
-                      {' · '}
-                      {new Date(it.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  View all <ArrowRight size={15} />
+                </Link>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                {loadingData ? (
+                  [1, 2].map(i => (
+                    <div key={i} style={{
+                      height: 68, background: 'var(--bg-subtle)',
+                      borderRadius: 'var(--radius)', animation: 'glowPulse 1.5s infinite',
+                    }} />
+                  ))
+                ) : recentItineraries.length === 0 ? (
+                  <div style={{
+                    padding: '2rem 1rem', textAlign: 'center',
+                    background: 'var(--bg-primary)', borderRadius: 'var(--radius)',
+                    border: '1px dashed var(--border-bright)', color: 'var(--text-secondary)', fontSize: '0.9rem',
+                  }}>
+                    No journeys planned yet.{' '}
+                    <Link to="/journey" style={{ color: 'var(--teal)', fontWeight: 600, textDecoration: 'none' }}>
+                      Start your first plan
+                    </Link>
+                  </div>
+                ) : recentItineraries.map(it => {
+                  const st = STATUS_STYLE[it.status] || STATUS_STYLE.pending;
+                  const TransportIcon = it.transport?.toLowerCase() === 'bus' ? Bus : Train;
+                  return (
+                    <div key={it._id} style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem',
+                      padding: '0.95rem 1.05rem',
+                      background: 'var(--bg-primary)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 'var(--radius)',
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
+                        <div style={{
+                          width: 38, height: 38, borderRadius: 10,
+                          background: '#FFFFFF', border: '1px solid var(--border)',
+                          color: 'var(--text-secondary)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                        }}>
+                          <TransportIcon size={18} />
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                            {it.hospitalName}
+                          </div>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                            {it.transport} · {new Date(it.date || it.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          </div>
+                        </div>
+                      </div>
+                      <span style={{
+                        padding: '0.25rem 0.7rem',
+                        borderRadius: 999,
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        background: st.bg,
+                        color: st.color,
+                        border: `1px solid ${st.border}`,
+                        flexShrink: 0,
+                      }}>
+                        {st.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="dash-actions">
+                <Link to="/journey" className="card-interactive" style={{
+                  padding: '1rem 1.1rem', textDecoration: 'none',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{
+                      width: 36, height: 36, borderRadius: 10,
+                      background: 'var(--teal-glow)', color: 'var(--teal)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      <Sparkles size={18} />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>Plan a Trip</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Voice or form wizard</div>
                     </div>
                   </div>
-                  <span style={{
-                    padding: '0.2rem 0.65rem',
-                    borderRadius: 20,
-                    fontSize: '0.7rem',
-                    fontFamily: 'var(--font-mono)',
-                    textTransform: 'uppercase',
-                    background: it.status === 'active' ? 'var(--teal-glow)' : 'var(--bg-secondary)',
-                    color: it.status === 'active' ? 'var(--teal)' : 'var(--text-muted)',
-                    border: `1px solid ${it.status === 'active' ? 'var(--teal-dim)' : 'var(--border)'}`,
-                  }}>
-                    {it.status}
-                  </span>
-                </div>
-              ))}
-            </div>
+                  <ArrowRight size={16} color="var(--text-muted)" />
+                </Link>
 
-            {/* Quick actions */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '1.5rem' }}>
-              <Link to="/journey" style={{
-                padding: '1rem',
-                background: 'var(--teal-glow)',
-                border: '1px solid var(--teal-dim)',
-                borderRadius: 'var(--radius-lg)',
-                textDecoration: 'none',
-                color: 'var(--teal)',
-                textAlign: 'center',
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                transition: 'background 0.15s',
-              }}>
-                ◎ Plan New Journey
-              </Link>
-              <Link to="/hospital-entry" style={{
-                padding: '1rem',
-                background: 'var(--amber-glow)',
-                border: '1px solid var(--amber-dim)',
-                borderRadius: 'var(--radius-lg)',
-                textDecoration: 'none',
-                color: 'var(--amber)',
-                textAlign: 'center',
-                fontFamily: 'var(--font-display)',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-              }}>
-                ⬢ Get Fast Pass
-              </Link>
+                <Link to="/hospital-entry" className="card-interactive" style={{
+                  padding: '1rem 1.1rem', textDecoration: 'none',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{
+                      width: 36, height: 36, borderRadius: 10,
+                      background: 'var(--purple-glow)', color: 'var(--purple)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      <QrCode size={18} />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>Open Fast Pass</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Show QR at hospital gate</div>
+                    </div>
+                  </div>
+                  <ArrowRight size={16} color="var(--text-muted)" />
+                </Link>
+              </div>
             </div>
           </div>
 
-          {/* Right panel: Agent status + Logs */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {/* Agent Status */}
-            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem' }}>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '0.9rem', fontWeight: 700, marginBottom: '1rem' }}>
-                Agent Status
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {agentConfig.map(a => (
-                  <AgentPill key={a.key} name={a.label} status={agentStatus[a.key]} color={a.color} />
-                ))}
-              </div>
+          {/* Right: Care Assistants Summary */}
+          <div className="card" style={{ padding: '1.35rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 700 }}>
+                Care Assistants
+              </h2>
+              <Link to="/agents" style={{ color: 'var(--teal)', fontSize: '0.82rem', fontWeight: 600, textDecoration: 'none' }}>
+                Details
+              </Link>
             </div>
 
-            {/* Live logs */}
-            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem', flex: 1 }}>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.75rem' }}>
-                Live Feed
-              </h3>
-              <div style={{ maxHeight: 200, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                {logs.length === 0 ? (
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
-                    // Waiting for agent activity...
-                  </div>
-                ) : logs.slice(0, 10).map((log, i) => (
-                  <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      {new Date(log.timestamp).toLocaleTimeString()}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              {assistants.map(a => {
+                const status = agentStatus[a.key] ?? 'idle';
+                const meta = AGENT_STATUS_META[status] || AGENT_STATUS_META.idle;
+                return (
+                  <div key={a.key} style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '0.65rem 0.85rem',
+                    background: 'var(--bg-primary)',
+                    borderRadius: 'var(--radius)',
+                    border: '1px solid var(--border-subtle)',
+                  }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-primary)' }}>{a.label}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem', fontWeight: 600, color: meta.text }}>
+                      <span style={{
+                        width: 7, height: 7, borderRadius: '50%', background: meta.dot,
+                        animation: status === 'running' ? 'glowPulse 1.2s infinite' : 'none',
+                      }} />
+                      {meta.label}
                     </span>
-                    {' '}
-                    <span style={{ color: 'var(--teal)' }}>[{log.agent}]</span>
-                    {' '}{log.message}
                   </div>
-                ))}
-              </div>
+                );
+              })}
+            </div>
+
+            <div style={{
+              marginTop: '1rem', padding: '0.8rem 0.9rem',
+              background: 'var(--teal-glow)', border: '1px solid var(--teal-border)',
+              borderRadius: 'var(--radius)', display: 'flex', alignItems: 'center', gap: '0.6rem',
+              fontSize: '0.78rem', color: 'var(--teal-hover)', fontWeight: 500,
+            }}>
+              <ShieldCheck size={16} style={{ flexShrink: 0 }} />
+              <span>All routes checked for fair fares & verified stays.</span>
             </div>
           </div>
         </div>

@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Plus, Search, MapPin, Train, Home, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const STATUS_COLOR = {
-  active: 'var(--teal)',
-  completed: 'var(--text-muted)',
-  cancelled: 'var(--red)',
-  pending: 'var(--amber)',
+const STATUS_STYLE = {
+  active:    { label: 'Active',    color: 'var(--teal-hover)', bg: 'var(--teal-glow)',   border: 'var(--teal-border)' },
+  pending:   { label: 'Pending',   color: 'var(--amber)',      bg: 'var(--amber-glow)',  border: 'var(--amber-border)' },
+  completed: { label: 'Completed', color: 'var(--text-secondary)', bg: 'var(--bg-subtle)', border: 'var(--border)' },
+  cancelled: { label: 'Cancelled', color: 'var(--red)',        bg: 'var(--red-glow)',    border: 'var(--red-border)' },
 };
 
 export default function Itineraries() {
@@ -14,84 +15,154 @@ export default function Itineraries() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     api.get('/itineraries')
       .then(r => setItems(r.data.itineraries ?? []))
       .catch(() => setItems([
-        { _id: '1', hospitalName: 'AIIMS Mumbai', fromVillage: 'Malegaon', appointmentDate: '2024-03-20', status: 'active', transport: 'Train', accommodation: 'Sai Seva Ashram', doctor: 'Dr. Priya Sharma', department: 'Cardiology', totalCost: 180 },
-        { _id: '2', hospitalName: 'KEM Hospital', fromVillage: 'Dhule', appointmentDate: '2024-02-15', status: 'completed', transport: 'Bus', accommodation: 'Hospital Guest House', doctor: 'Dr. Rahul Mehta', department: 'Orthopedics', totalCost: 570 },
-        { _id: '3', hospitalName: 'Nair Hospital', fromVillage: 'Nandurbar', appointmentDate: '2024-04-05', status: 'pending', transport: 'Train', accommodation: 'Shanti Niwas', doctor: 'Dr. Sunita Patil', department: 'Oncology', totalCost: 380 },
+        { _id: '1', hospitalName: 'AIIMS Mumbai', fromVillage: 'Malegaon', appointmentDate: '2026-05-20', status: 'active', transport: 'Train', accommodation: 'Sai Seva Ashram', doctor: 'Dr. Priya Sharma', department: 'Cardiology', totalCost: 180 },
+        { _id: '2', hospitalName: 'KEM Hospital', fromVillage: 'Dhule', appointmentDate: '2026-04-15', status: 'completed', transport: 'Bus', accommodation: 'Hospital Guest House', doctor: 'Dr. Rahul Mehta', department: 'Orthopedics', totalCost: 570 },
+        { _id: '3', hospitalName: 'Nair Hospital', fromVillage: 'Nandurbar', appointmentDate: '2026-06-05', status: 'pending', transport: 'Train', accommodation: 'Shanti Niwas', doctor: 'Dr. Sunita Patil', department: 'Oncology', totalCost: 380 },
       ]))
       .finally(() => setLoading(false));
   }, [api]);
 
-  const filtered = filter === 'all' ? items : items.filter(i => i.status === filter);
+  const filtered = items.filter(i => {
+    const matchesStatus = filter === 'all' || i.status === filter;
+    const q = query.trim().toLowerCase();
+    const matchesQuery = !q || i.hospitalName?.toLowerCase().includes(q) || i.fromVillage?.toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
+  });
 
   return (
     <>
       <style>{`
-        .itin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
-        @media (max-width: 480px) { .itin-grid { grid-template-columns: 1fr; } }
+        .itin-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+          gap: 1rem;
+        }
+        @media (max-width: 480px) {
+          .itin-grid { grid-template-columns: 1fr; }
+        }
       `}</style>
-      <div style={{ padding: 'clamp(1rem, 3vw, 2rem)', maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+
+      <div className="page-shell fade-in-up">
+        <div className="page-header">
           <div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.4rem' }}>Patient Records</div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.4rem, 2.5vw, 2rem)', fontWeight: 700 }}>
-              My <span style={{ color: 'var(--blue)' }}>Itineraries</span>
-            </h1>
+            <div className="page-eyebrow">Trip History</div>
+            <h1 className="page-title">My Itineraries</h1>
+            <p className="page-subtitle">Review planned hospital visits, stays, and active Fast Passes.</p>
           </div>
-          <Link to="/journey" style={{ padding: '0.6rem 1.25rem', background: 'var(--teal)', borderRadius: 'var(--radius)', color: '#080d12', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.85rem', textDecoration: 'none' }}>
-            + New Journey
+          <Link to="/journey" className="btn btn-primary">
+            <Plus size={17} /> New Journey
           </Link>
         </div>
 
-        {/* Filter tabs */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-          {['all', 'active', 'pending', 'completed', 'cancelled'].map(f => (
-            <button key={f} onClick={() => setFilter(f)} style={{ padding: '0.4rem 0.9rem', borderRadius: 20, border: `1px solid ${filter === f ? 'var(--teal)' : 'var(--border)'}`, background: filter === f ? 'var(--teal-glow)' : 'transparent', color: filter === f ? 'var(--teal)' : 'var(--text-secondary)', fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'var(--font-body)', textTransform: 'capitalize' }}>
-              {f}
-            </button>
-          ))}
+        {/* Filter + Search bar */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {['all', 'active', 'pending', 'completed', 'cancelled'].map(f => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                style={{
+                  padding: '0.42rem 0.9rem',
+                  borderRadius: 999,
+                  border: `1px solid ${filter === f ? 'var(--teal)' : 'var(--border)'}`,
+                  background: filter === f ? 'var(--teal-glow)' : '#FFFFFF',
+                  color: filter === f ? 'var(--teal-hover)' : 'var(--text-secondary)',
+                  fontSize: '0.82rem',
+                  fontWeight: filter === f ? 600 : 500,
+                  cursor: 'pointer',
+                  textTransform: 'capitalize',
+                }}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ position: 'relative', minWidth: 230, flex: '0 1 280px' }}>
+            <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <input
+              className="field-input"
+              type="search"
+              placeholder="Search hospital or village…"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              style={{ paddingLeft: '2.35rem' }}
+            />
+          </div>
         </div>
 
         {loading ? (
           <div className="itin-grid">
-            {[1,2,3].map(i => <div key={i} style={{ height: 180, background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', animation: 'glowPulse 1.5s infinite' }} />)}
+            {[1, 2, 3].map(i => (
+              <div key={i} className="card" style={{ height: 190, background: 'var(--bg-subtle)', animation: 'glowPulse 1.5s infinite' }} />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div style={{ padding: '3rem', textAlign: 'center', background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}>
-            No itineraries found.
+          <div className="card" style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+            No matching itineraries found.
           </div>
         ) : (
           <div className="itin-grid">
-            {filtered.map(it => (
-              <div key={it._id} style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem', position: 'relative', overflow: 'hidden' }}>
-                <div style={{ position: 'absolute', top: 0, right: 0, width: 60, height: 60, background: `radial-gradient(circle, ${STATUS_COLOR[it.status]}18, transparent)` }} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                    {new Date(it.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </span>
-                  <span style={{ padding: '0.15rem 0.5rem', borderRadius: 20, fontSize: '0.65rem', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', color: STATUS_COLOR[it.status], border: `1px solid ${STATUS_COLOR[it.status]}55`, background: `${STATUS_COLOR[it.status]}18` }}>
-                    {it.status}
-                  </span>
+            {filtered.map(it => {
+              const st = STATUS_STYLE[it.status] || STATUS_STYLE.pending;
+              return (
+                <div key={it._id} className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                      {new Date(it.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </span>
+                    <span style={{
+                      padding: '0.2rem 0.65rem', borderRadius: 999,
+                      fontSize: '0.72rem', fontWeight: 600,
+                      color: st.color, background: st.bg, border: `1px solid ${st.border}`,
+                    }}>
+                      {st.label}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {it.hospitalName}
+                    </h3>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                      {it.department} · {it.doctor}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem',
+                    padding: '0.75rem', background: 'var(--bg-primary)',
+                    borderRadius: 'var(--radius)', fontSize: '0.8rem', color: 'var(--text-secondary)',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <MapPin size={14} color="var(--text-muted)" /> {it.fromVillage}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <Train size={14} color="var(--text-muted)" /> {it.transport}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', gridColumn: 'span 1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <Home size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} /> {it.accommodation}
+                    </div>
+                    <div style={{ fontWeight: 700, color: 'var(--teal-hover)', textAlign: 'right' }}>
+                      ₹{it.totalCost}
+                    </div>
+                  </div>
+
+                  {it.status === 'active' && (
+                    <Link to="/hospital-entry" className="btn btn-secondary" style={{ width: '100%', padding: '0.55rem' }}>
+                      View Fast Pass <ArrowRight size={15} />
+                    </Link>
+                  )}
                 </div>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '0.25rem' }}>{it.hospitalName}</h3>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>{it.department} · {it.doctor}</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.75rem' }}>
-                  <div><span style={{ color: 'var(--text-muted)' }}>From: </span>{it.fromVillage}</div>
-                  <div><span style={{ color: 'var(--text-muted)' }}>Via: </span>{it.transport}</div>
-                  <div><span style={{ color: 'var(--text-muted)' }}>Stay: </span>{it.accommodation?.slice(0, 14)}...</div>
-                  <div><span style={{ color: 'var(--teal)', fontFamily: 'var(--font-mono)' }}>₹{it.totalCost}</span></div>
-                </div>
-                {it.status === 'active' && (
-                  <Link to="/hospital-entry" style={{ display: 'block', marginTop: '1rem', padding: '0.5rem', textAlign: 'center', background: 'var(--teal-glow)', border: '1px solid var(--teal-dim)', borderRadius: 'var(--radius)', color: 'var(--teal)', fontSize: '0.8rem', textDecoration: 'none', fontWeight: 600 }}>
-                    View Fast Pass →
-                  </Link>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

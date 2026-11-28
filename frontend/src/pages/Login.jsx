@@ -1,280 +1,52 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import {
+  HeartPulse,
+  Mic,
+  ShieldCheck,
+  QrCode,
+  Home,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  AlertCircle,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
-/* ── tiny inline styles (no Tailwind dependency) ───────────────────────────── */
-const S = {
-  page: {
-    minHeight: '100vh',
-    background: 'var(--bg-primary)',
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    fontFamily: 'var(--font-body)',
-  },
-  /* left hero panel */
-  hero: {
-    background: 'linear-gradient(145deg, #0a1a24 0%, #0d2035 60%, #091520 100%)',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    padding: '3rem',
-    position: 'relative',
-    overflow: 'hidden',
-    borderRight: '1px solid var(--border)',
-  },
-  heroBg: {
-    position: 'absolute',
-    inset: 0,
-    background: `
-      radial-gradient(circle at 20% 30%, rgba(0,229,160,0.08) 0%, transparent 50%),
-      radial-gradient(circle at 80% 70%, rgba(74,158,255,0.06) 0%, transparent 50%)
-    `,
-    pointerEvents: 'none',
-  },
-  heroOrb: (x, y, color, size) => ({
-    position: 'absolute',
-    left: x, top: y,
-    width: size, height: size,
-    borderRadius: '50%',
-    background: color,
-    filter: 'blur(60px)',
-    opacity: 0.25,
-    pointerEvents: 'none',
-  }),
-  logo: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.75rem',
-    marginBottom: '3rem',
-  },
-  logoDot: {
-    width: 36, height: 36,
-    borderRadius: '50%',
-    background: 'var(--teal)',
-    boxShadow: '0 0 20px var(--teal)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: 18,
-  },
-  logoText: {
-    fontFamily: 'var(--font-display)',
-    fontSize: '1rem',
-    fontWeight: 700,
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
-    color: 'var(--text-primary)',
-  },
-  heroHeading: {
-    fontFamily: 'var(--font-display)',
-    fontSize: 'clamp(2rem, 3.5vw, 3.2rem)',
-    fontWeight: 800,
-    lineHeight: 1.1,
-    marginBottom: '1.5rem',
-    letterSpacing: '-0.02em',
-  },
-  heroAccent: { color: 'var(--teal)' },
-  heroSub: {
-    color: 'var(--text-secondary)',
-    fontSize: '1rem',
-    lineHeight: 1.7,
-    maxWidth: 420,
-    marginBottom: '2.5rem',
-  },
-  featureList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem',
-  },
-  featureItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.75rem',
-    color: 'var(--text-secondary)',
-    fontSize: '0.875rem',
-  },
-  featureDot: (color) => ({
-    width: 8, height: 8,
-    borderRadius: '50%',
-    background: color,
-    flexShrink: 0,
-    boxShadow: `0 0 8px ${color}`,
-  }),
-  /* right form panel */
-  formPanel: {
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: '3rem 2rem',
-    background: 'var(--bg-secondary)',
-  },
-  formBox: {
-    width: '100%',
-    maxWidth: 440,
-  },
-  formTitle: {
-    fontFamily: 'var(--font-display)',
-    fontSize: '1.75rem',
-    fontWeight: 700,
-    marginBottom: '0.5rem',
-    letterSpacing: '-0.01em',
-  },
-  formSub: {
-    color: 'var(--text-secondary)',
-    fontSize: '0.875rem',
-    marginBottom: '2rem',
-  },
-  tabRow: {
-    display: 'flex',
-    background: 'var(--bg-card)',
-    borderRadius: 'var(--radius)',
-    padding: 4,
-    marginBottom: '2rem',
-    border: '1px solid var(--border)',
-  },
-  tab: (active) => ({
-    flex: 1,
-    padding: '0.5rem',
-    border: 'none',
-    borderRadius: 6,
-    cursor: 'pointer',
-    fontFamily: 'var(--font-body)',
-    fontSize: '0.875rem',
-    fontWeight: 500,
-    transition: 'all 0.2s',
-    background: active ? 'var(--teal)' : 'transparent',
-    color: active ? '#080d12' : 'var(--text-secondary)',
-  }),
-  fieldGroup: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-    marginBottom: '1.5rem',
-  },
-  label: {
-    display: 'block',
-    fontSize: '0.75rem',
-    fontFamily: 'var(--font-mono)',
-    letterSpacing: '0.08em',
-    color: 'var(--text-secondary)',
-    marginBottom: '0.4rem',
-    textTransform: 'uppercase',
-  },
-  input: {
-    width: '100%',
-    padding: '0.75rem 1rem',
-    background: 'var(--bg-card)',
-    border: '1px solid var(--border)',
-    borderRadius: 'var(--radius)',
-    color: 'var(--text-primary)',
-    fontSize: '0.9rem',
-    transition: 'border-color 0.2s, box-shadow 0.2s',
-    outline: 'none',
-  },
-  row2: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '1rem',
-  },
-  roleSelect: {
-    width: '100%',
-    padding: '0.75rem 1rem',
-    background: 'var(--bg-card)',
-    border: '1px solid var(--border)',
-    borderRadius: 'var(--radius)',
-    color: 'var(--text-primary)',
-    fontSize: '0.9rem',
-    outline: 'none',
-    cursor: 'pointer',
-  },
-  submitBtn: (loading) => ({
-    width: '100%',
-    padding: '0.875rem',
-    background: loading ? 'var(--teal-dim)' : 'var(--teal)',
-    border: 'none',
-    borderRadius: 'var(--radius)',
-    color: '#080d12',
-    fontSize: '0.9rem',
-    fontWeight: 700,
-    fontFamily: 'var(--font-display)',
-    letterSpacing: '0.05em',
-    cursor: loading ? 'not-allowed' : 'pointer',
-    transition: 'transform 0.15s, box-shadow 0.15s',
-    boxShadow: loading ? 'none' : '0 4px 20px rgba(0,229,160,0.3)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.5rem',
-  }),
-  divider: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '1rem',
-    margin: '1.5rem 0',
-    color: 'var(--text-muted)',
-    fontSize: '0.75rem',
-    fontFamily: 'var(--font-mono)',
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    background: 'var(--border)',
-  },
-  errorBox: {
-    background: 'var(--red-glow)',
-    border: '1px solid var(--red-dim)',
-    borderRadius: 'var(--radius)',
-    padding: '0.75rem 1rem',
-    color: 'var(--red)',
-    fontSize: '0.85rem',
-    marginBottom: '1rem',
-    fontFamily: 'var(--font-mono)',
-  },
-  bottomText: {
-    textAlign: 'center',
-    marginTop: '1.5rem',
-    fontSize: '0.8rem',
-    color: 'var(--text-muted)',
-  },
-  bottomLink: {
-    color: 'var(--teal)',
-    textDecoration: 'none',
-    fontWeight: 600,
-  },
-};
-
-/* ── component ─────────────────────────────────────────────────────────────── */
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login, register } = useAuth();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
-  /* form states */
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [regForm, setRegForm] = useState({
-    firstName: '', lastName: '',
-    email: '', password: '', confirmPassword: '',
-    role: 'patient', phone: '',
+    firstName: '',
+    lastName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    role: 'patient',
+    phone: '',
   });
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
     if (!loginForm.email || !loginForm.password) {
-      setError('Please fill in all fields.');
+      setError('Please enter your email and password.');
       return;
     }
     setLoading(true);
     try {
       const user = await login(loginForm.email, loginForm.password);
-      toast.success(`Welcome back, ${user.firstName}!`);
-      navigate(user.role === 'admin' ? '/admin' : '/dashboard');
+      toast.success(`Welcome back, ${user.firstName}`);
+      navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+      setError(err.response?.data?.message || 'Invalid email or password. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -283,259 +55,368 @@ export default function LoginPage() {
   const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
-    if (regForm.password !== regForm.confirmPassword) {
-      setError('Passwords do not match.');
+    if (!regForm.firstName || !regForm.lastName || !regForm.email) {
+      setError('Please complete all required fields.');
       return;
     }
     if (regForm.password.length < 8) {
       setError('Password must be at least 8 characters.');
       return;
     }
+    if (regForm.password !== regForm.confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
     setLoading(true);
     try {
       const user = await register(regForm);
-      toast.success(`Account created! Welcome, ${user.firstName}!`);
+      toast.success(`Account created. Welcome, ${user.firstName}!`);
       navigate('/onboarding');
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed.');
+      setError(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const features = [
-    { label: 'AI-powered patient journey planning', color: 'var(--teal)' },
-    { label: 'Voice-first, zero-typing interface', color: 'var(--blue)' },
-    { label: 'Cryptographic Fast Pass QR tokens', color: 'var(--amber)' },
-    { label: 'Real-time scam & fare fraud detection', color: 'var(--red)' },
-    { label: 'Multi-language support (Hindi, Marathi)', color: 'var(--purple)' },
+  const highlights = [
+    { icon: Mic, title: 'Voice-Guided Planning', desc: 'Speak in Hindi, Marathi, Tamil, or English.' },
+    { icon: ShieldCheck, title: 'Fair-Fare Protection', desc: 'Automatic alerts if a travel fare looks overpriced.' },
+    { icon: Home, title: 'Verified Hospital Stays', desc: 'Free Dharamshalas & trusted guest houses nearby.' },
+    { icon: QrCode, title: 'Instant Gate Fast Pass', desc: 'Single-use QR code for seamless hospital entry.' },
   ];
 
   return (
     <>
-      {/* Responsive styles injected via <style> */}
       <style>{`
-        .login-page {
+        .login-layout {
           min-height: 100vh;
+          display: grid;
+          grid-template-columns: 1.05fr 1fr;
           background: var(--bg-primary);
+        }
+        .login-brand-panel {
+          background: linear-gradient(160deg, #F0FDFA 0%, #EFF6FF 55%, #FFFFFF 100%);
+          border-right: 1px solid var(--border);
+          padding: clamp(2rem, 4vw, 4rem);
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+        }
+        .login-brand-inner {
+          max-width: 480px;
+          margin: 0 auto;
+        }
+        .login-form-panel {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: clamp(1.5rem, 4vw, 3rem);
+          background: var(--bg-primary);
+        }
+        .login-card {
+          width: 100%;
+          max-width: 430px;
+          background: #FFFFFF;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-xl);
+          box-shadow: var(--shadow-md);
+          padding: clamp(1.5rem, 3vw, 2.25rem);
+        }
+        .auth-tabs {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          font-family: var(--font-body);
+          background: var(--bg-subtle);
+          padding: 4px;
+          border-radius: var(--radius);
+          margin-bottom: 1.5rem;
         }
-        @media (max-width: 768px) {
-          .login-page { grid-template-columns: 1fr; }
-          .login-hero { display: none !important; }
-          .login-form-panel { padding: 2rem 1.25rem !important; }
+        .auth-tab {
+          padding: 0.55rem;
+          border: none;
+          border-radius: 7px;
+          font-size: 0.875rem;
+          font-weight: 600;
+          cursor: pointer;
+          background: transparent;
+          color: var(--text-secondary);
+          transition: all 0.15s ease;
         }
-        @media (min-width: 769px) and (max-width: 1024px) {
-          .login-hero { padding: 2rem !important; }
-          .login-form-panel { padding: 2rem 1.5rem !important; }
+        .auth-tab.active {
+          background: #FFFFFF;
+          color: var(--text-primary);
+          box-shadow: var(--shadow-xs);
         }
-        .login-input:focus {
-          border-color: var(--teal) !important;
-          box-shadow: 0 0 0 3px var(--teal-glow) !important;
+        .form-grid-2 {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0.85rem;
         }
-        .submit-btn:hover:not(:disabled) {
-          transform: translateY(-1px);
-          box-shadow: 0 6px 28px rgba(0,229,160,0.4) !important;
+        .mobile-brand-header {
+          display: none;
+          align-items: center;
+          gap: 0.65rem;
+          margin-bottom: 1.25rem;
         }
-        .submit-btn:active:not(:disabled) {
-          transform: translateY(0);
+        @media (max-width: 860px) {
+          .login-layout { grid-template-columns: 1fr; }
+          .login-brand-panel { display: none; }
+          .mobile-brand-header { display: flex; }
         }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-        @media (max-width: 400px) {
-          .grid-2 { grid-template-columns: 1fr; }
+        @media (max-width: 440px) {
+          .form-grid-2 { grid-template-columns: 1fr; }
         }
       `}</style>
 
-      <div className="login-page">
-        {/* ── Left Hero ────────────────────────────────── */}
-        <div className="login-hero" style={S.hero}>
-          <div style={S.heroBg} />
-          <div style={S.heroOrb('-60px', '-60px', 'var(--teal)', '280px')} />
-          <div style={S.heroOrb('auto', 'auto', 'var(--blue)', '200px')} />
-
-          {/* Logo */}
-          <div style={S.logo}>
-            <div style={S.logoDot}>✚</div>
-            <span style={S.logoText}>Agentic Healthcare</span>
-          </div>
-
-          {/* Heading */}
-          <h1 style={S.heroHeading}>
-            Zero-Middleman<br />
-            <span style={S.heroAccent}>Care Coordination</span>
-          </h1>
-          <p style={S.heroSub}>
-            An AI-powered logistics platform that helps rural patients navigate
-            their entire healthcare journey — from village to hospital — automatically.
-          </p>
-
-          {/* Feature list */}
-          <div style={S.featureList}>
-            {features.map((f, i) => (
-              <div key={i} style={S.featureItem}>
-                <div style={S.featureDot(f.color)} />
-                {f.label}
+      <div className="login-layout">
+        {/* Left Informational Panel */}
+        <section className="login-brand-panel">
+          <div className="login-brand-inner">
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.7rem', marginBottom: '2.25rem' }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: 12,
+                background: 'var(--teal)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(13, 148, 136, 0.25)',
+              }}>
+                <HeartPulse size={22} />
               </div>
-            ))}
-          </div>
+              <div>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                  Agentic Healthcare
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  Zero-Middleman Care Logistics
+                </div>
+              </div>
+            </div>
 
-          {/* Bottom tag */}
-          <div style={{ marginTop: '3rem', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
-            MERN · LANGGRAPH · FASTAPI · DOCKER
-          </div>
-        </div>
+            <h1 style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: 'clamp(1.9rem, 3.2vw, 2.65rem)',
+              fontWeight: 800,
+              lineHeight: 1.15,
+              letterSpacing: '-0.03em',
+              color: 'var(--text-primary)',
+              marginBottom: '1rem',
+            }}>
+              Healthcare travel,{' '}
+              <span style={{ color: 'var(--teal)' }}>made simple.</span>
+            </h1>
 
-        {/* ── Right Form Panel ─────────────────────────── */}
-        <div className="login-form-panel" style={S.formPanel}>
-          <div style={S.formBox}>
-            <h2 style={S.formTitle}>
-              {mode === 'login' ? 'Welcome back' : 'Create account'}
-            </h2>
-            <p style={S.formSub}>
-              {mode === 'login'
-                ? 'Sign in to access your patient dashboard'
-                : 'Register to start your care journey'}
+            <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', lineHeight: 1.65, marginBottom: '2rem' }}>
+              Plan safe transport, find verified stays near government hospitals, and receive a digital Fast Pass — all in one place.
             </p>
 
-            {/* Login / Register Tabs */}
-            <div style={S.tabRow}>
-              <button style={S.tab(mode === 'login')} onClick={() => { setMode('login'); setError(''); }}>
+            <div style={{ display: 'grid', gap: '1rem' }}>
+              {highlights.map(({ icon: Icon, title, desc }) => (
+                <div key={title} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+                  <div style={{
+                    width: 36, height: 36, borderRadius: 10,
+                    background: '#FFFFFF', border: '1px solid var(--border)',
+                    color: 'var(--teal)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    flexShrink: 0, boxShadow: 'var(--shadow-xs)',
+                  }}>
+                    <Icon size={18} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{title}</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Right Authentication Card */}
+        <section className="login-form-panel">
+          <div className="login-card fade-in-up">
+            <div className="mobile-brand-header">
+              <div style={{
+                width: 34, height: 34, borderRadius: 10,
+                background: 'var(--teal)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <HeartPulse size={18} />
+              </div>
+              <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem' }}>
+                Agentic Healthcare
+              </span>
+            </div>
+
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.35rem', letterSpacing: '-0.02em' }}>
+              {mode === 'login' ? 'Sign in to your account' : 'Create your account'}
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
+              {mode === 'login'
+                ? 'Access your journeys, stays, and hospital Fast Pass.'
+                : 'Get started in under a minute.'}
+            </p>
+
+            <div className="auth-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={`auth-tab${mode === 'login' ? ' active' : ''}`}
+                onClick={() => { setMode('login'); setError(''); }}
+              >
                 Sign In
               </button>
-              <button style={S.tab(mode === 'register')} onClick={() => { setMode('register'); setError(''); }}>
-                Register
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={`auth-tab${mode === 'register' ? ' active' : ''}`}
+                onClick={() => { setMode('register'); setError(''); }}
+              >
+                Create Account
               </button>
             </div>
 
-            {/* Error Box */}
-            {error && <div style={S.errorBox}>⚠ {error}</div>}
+            {error && (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                background: 'var(--red-glow)', border: '1px solid var(--red-border)',
+                color: 'var(--red)', borderRadius: 'var(--radius)',
+                padding: '0.7rem 0.9rem', fontSize: '0.84rem', marginBottom: '1.15rem',
+              }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                <span>{error}</span>
+              </div>
+            )}
 
-            {/* ── Login Form ── */}
-            {mode === 'login' && (
+            {mode === 'login' ? (
               <form onSubmit={handleLogin} noValidate>
-                <div style={S.fieldGroup}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.25rem' }}>
                   <div>
-                    <label style={S.label}>Email Address</label>
+                    <label className="field-label" htmlFor="login-email">Email address</label>
                     <input
-                      className="login-input"
+                      id="login-email"
+                      className="field-input"
                       type="email"
-                      placeholder="patient@example.com"
+                      placeholder="name@example.com"
                       value={loginForm.email}
                       onChange={e => setLoginForm(p => ({ ...p, email: e.target.value }))}
-                      style={S.input}
                       autoComplete="email"
                       required
                     />
                   </div>
                   <div>
-                    <label style={S.label}>Password</label>
-                    <input
-                      className="login-input"
-                      type="password"
-                      placeholder="••••••••"
-                      value={loginForm.password}
-                      onChange={e => setLoginForm(p => ({ ...p, password: e.target.value }))}
-                      style={S.input}
-                      autoComplete="current-password"
-                      required
-                    />
+                    <label className="field-label" htmlFor="login-password">Password</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        id="login-password"
+                        className="field-input"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="Enter your password"
+                        value={loginForm.password}
+                        onChange={e => setLoginForm(p => ({ ...p, password: e.target.value }))}
+                        autoComplete="current-password"
+                        style={{ paddingRight: '2.5rem' }}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(s => !s)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        style={{
+                          position: 'absolute', right: '0.7rem', top: '50%', transform: 'translateY(-50%)',
+                          background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex',
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.5rem' }}>
-                  <a href="#" style={{ color: 'var(--teal)', fontSize: '0.8rem', textDecoration: 'none' }}>
-                    Forgot password?
-                  </a>
-                </div>
-
-                <button type="submit" className="submit-btn" disabled={loading} style={S.submitBtn(loading)}>
-                  {loading ? (
-                    <>
-                      <span style={{ width: 16, height: 16, border: '2px solid #080d12', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
-                      Authenticating...
-                    </>
-                  ) : 'Sign In →'}
+                <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', padding: '0.8rem' }}>
+                  {loading ? 'Signing in...' : <>Sign In <ArrowRight size={16} /></>}
                 </button>
 
-                {/* Demo credentials hint */}
-                <div style={{ ...S.divider }}>
-                  <div style={S.dividerLine} /> DEMO <div style={S.dividerLine} />
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: '0.75rem',
+                  margin: '1.25rem 0', color: 'var(--text-muted)', fontSize: '0.75rem',
+                }}>
+                  <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+                  <span>Quick preview</span>
+                  <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
                 </div>
+
                 <button
                   type="button"
+                  className="btn btn-secondary"
+                  style={{ width: '100%' }}
                   onClick={() => setLoginForm({ email: 'demo@healthcare.in', password: 'Demo@1234' })}
-                  style={{ ...S.submitBtn(false), background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', boxShadow: 'none' }}
                 >
-                  Fill Demo Credentials
+                  Fill Demo Patient Credentials
                 </button>
               </form>
-            )}
-
-            {/* ── Register Form ── */}
-            {mode === 'register' && (
+            ) : (
               <form onSubmit={handleRegister} noValidate>
-                <div style={S.fieldGroup}>
-                  <div className="grid-2">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', marginBottom: '1.25rem' }}>
+                  <div className="form-grid-2">
                     <div>
-                      <label style={S.label}>First Name</label>
+                      <label className="field-label" htmlFor="reg-first">First name</label>
                       <input
-                        className="login-input"
+                        id="reg-first"
+                        className="field-input"
                         type="text"
                         placeholder="Arjun"
                         value={regForm.firstName}
                         onChange={e => setRegForm(p => ({ ...p, firstName: e.target.value }))}
-                        style={S.input}
                         required
                       />
                     </div>
                     <div>
-                      <label style={S.label}>Last Name</label>
+                      <label className="field-label" htmlFor="reg-last">Last name</label>
                       <input
-                        className="login-input"
+                        id="reg-last"
+                        className="field-input"
                         type="text"
                         placeholder="Sharma"
                         value={regForm.lastName}
                         onChange={e => setRegForm(p => ({ ...p, lastName: e.target.value }))}
-                        style={S.input}
                         required
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label style={S.label}>Email Address</label>
+                    <label className="field-label" htmlFor="reg-email">Email address</label>
                     <input
-                      className="login-input"
+                      id="reg-email"
+                      className="field-input"
                       type="email"
-                      placeholder="patient@example.com"
+                      placeholder="name@example.com"
                       value={regForm.email}
                       onChange={e => setRegForm(p => ({ ...p, email: e.target.value }))}
-                      style={S.input}
                       autoComplete="email"
                       required
                     />
                   </div>
 
-                  <div className="grid-2">
+                  <div className="form-grid-2">
                     <div>
-                      <label style={S.label}>Phone</label>
+                      <label className="field-label" htmlFor="reg-phone">Phone (optional)</label>
                       <input
-                        className="login-input"
+                        id="reg-phone"
+                        className="field-input"
                         type="tel"
                         placeholder="+91 9876543210"
                         value={regForm.phone}
                         onChange={e => setRegForm(p => ({ ...p, phone: e.target.value }))}
-                        style={S.input}
                       />
                     </div>
                     <div>
-                      <label style={S.label}>Role</label>
+                      <label className="field-label" htmlFor="reg-role">Account type</label>
                       <select
+                        id="reg-role"
+                        className="field-input"
                         value={regForm.role}
                         onChange={e => setRegForm(p => ({ ...p, role: e.target.value }))}
-                        style={S.roleSelect}
                       >
                         <option value="patient">Patient</option>
                         <option value="doctor">Doctor</option>
@@ -544,52 +425,41 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  <div className="grid-2">
+                  <div className="form-grid-2">
                     <div>
-                      <label style={S.label}>Password</label>
+                      <label className="field-label" htmlFor="reg-pass">Password</label>
                       <input
-                        className="login-input"
+                        id="reg-pass"
+                        className="field-input"
                         type="password"
                         placeholder="Min. 8 characters"
                         value={regForm.password}
                         onChange={e => setRegForm(p => ({ ...p, password: e.target.value }))}
-                        style={S.input}
                         required
                       />
                     </div>
                     <div>
-                      <label style={S.label}>Confirm</label>
+                      <label className="field-label" htmlFor="reg-confirm">Confirm password</label>
                       <input
-                        className="login-input"
+                        id="reg-confirm"
+                        className="field-input"
                         type="password"
                         placeholder="Repeat password"
                         value={regForm.confirmPassword}
                         onChange={e => setRegForm(p => ({ ...p, confirmPassword: e.target.value }))}
-                        style={S.input}
                         required
                       />
                     </div>
                   </div>
                 </div>
 
-                <button type="submit" className="submit-btn" disabled={loading} style={S.submitBtn(loading)}>
-                  {loading ? (
-                    <>
-                      <span style={{ width: 16, height: 16, border: '2px solid #080d12', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
-                      Creating account...
-                    </>
-                  ) : 'Create Account →'}
+                <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', padding: '0.8rem' }}>
+                  {loading ? 'Creating account...' : <>Create Account <ArrowRight size={16} /></>}
                 </button>
               </form>
             )}
-
-            <p style={S.bottomText}>
-              By continuing, you agree to our{' '}
-              <a href="#" style={S.bottomLink}>Terms</a> &{' '}
-              <a href="#" style={S.bottomLink}>Privacy Policy</a>
-            </p>
           </div>
-        </div>
+        </section>
       </div>
     </>
   );

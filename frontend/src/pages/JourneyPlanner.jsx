@@ -1,8 +1,24 @@
 import React, { useState, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Mic,
+  Square,
+  Train,
+  Bus,
+  Car,
+  Check,
+  AlertTriangle,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  ShieldCheck,
+  Star,
+  MapPin,
+  Sparkles,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
-/* ── Language Map ─────────────────────────────────────────────────── */
 const LANGUAGES = [
   { code: 'en-IN', label: 'English' },
   { code: 'hi-IN', label: 'हिन्दी' },
@@ -10,58 +26,18 @@ const LANGUAGES = [
   { code: 'ta-IN', label: 'தமிழ்' },
 ];
 
-/* ── Step badge ─────────────────────────────────────────────────────── */
-const StepBadge = ({ num, label, active, done, color }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem' }}>
-    <div style={{
-      width: 36, height: 36,
-      borderRadius: '50%',
-      background: done ? 'var(--teal)' : active ? color : 'var(--bg-card)',
-      border: `2px solid ${done ? 'var(--teal)' : active ? color : 'var(--border)'}`,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontFamily: 'var(--font-mono)',
-      fontWeight: 700,
-      fontSize: '0.8rem',
-      color: done || active ? '#fff' : 'var(--text-muted)',
-      transition: 'all 0.3s',
-      boxShadow: active ? `0 0 16px ${color}55` : 'none',
-    }}>
-      {done ? '✓' : num}
-    </div>
-    <div style={{ fontSize: '0.65rem', fontFamily: 'var(--font-mono)', color: active ? 'var(--text-primary)' : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-      {label}
-    </div>
-  </div>
-);
+const STEPS = [
+  { num: 1, label: 'Trip Details' },
+  { num: 2, label: 'Transport' },
+  { num: 3, label: 'Stay' },
+  { num: 4, label: 'Fast Pass' },
+];
 
-/* ── Transport option card ─────────────────────────────────────────── */
-const TransportCard = ({ option, selected, onSelect }) => (
-  <div
-    onClick={() => onSelect(option)}
-    style={{
-      padding: '1rem',
-      background: selected ? 'var(--amber-glow)' : 'var(--bg-card)',
-      border: `1px solid ${selected ? 'var(--amber)' : 'var(--border)'}`,
-      borderRadius: 'var(--radius-lg)',
-      cursor: 'pointer',
-      transition: 'all 0.2s',
-    }}
-  >
-    <div style={{ fontSize: '1.5rem', marginBottom: '0.4rem' }}>{option.icon}</div>
-    <div style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.2rem' }}>{option.name}</div>
-    <div style={{ fontSize: '0.8rem', color: 'var(--teal)', fontFamily: 'var(--font-mono)' }}>₹{option.fare}</div>
-    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{option.duration} · {option.departure}</div>
-    {option.scamWarning && (
-      <div style={{ marginTop: '0.5rem', padding: '0.3rem 0.5rem', background: 'var(--red-glow)', border: '1px solid var(--red-dim)', borderRadius: 4, fontSize: '0.7rem', color: 'var(--red)', fontFamily: 'var(--font-mono)' }}>
-        ⚠ Fare is {option.scamWarning}% above standard rate
-      </div>
-    )}
-  </div>
-);
+const delay = (ms) => new Promise(r => setTimeout(r, ms));
 
 export default function JourneyPlanner() {
   const { api } = useAuth();
-  const [step, setStep] = useState(1); // 1=input, 2=transport, 3=accommodation, 4=confirm
+  const [step, setStep] = useState(1);
   const [lang, setLang] = useState('en-IN');
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -82,37 +58,38 @@ export default function JourneyPlanner() {
   const [itinerary, setItinerary] = useState(null);
 
   const recognitionRef = useRef(null);
-  const logRef = useRef(null);
+  const transcriptRef = useRef('');
 
-  const addLog = (agent, msg, color = 'var(--teal)') => {
-    setAgentLog(prev => [...prev, { agent, msg, color, time: new Date().toLocaleTimeString() }]);
-    setTimeout(() => logRef.current?.scrollTo({ top: 9999, behavior: 'smooth' }), 50);
+  const addLog = (agent, msg) => {
+    setAgentLog(prev => [...prev, { agent, msg, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
   };
 
   /* ── Voice Input ── */
   const startListening = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      toast.error('Speech recognition not supported in this browser');
+      toast.error('Voice input is not supported in this browser.');
       return;
     }
     const recognition = new SpeechRecognition();
     recognition.lang = lang;
     recognition.continuous = false;
     recognition.interimResults = true;
+    transcriptRef.current = '';
 
     recognition.onstart = () => setListening(true);
     recognition.onresult = (e) => {
       const result = Array.from(e.results).map(r => r[0].transcript).join('');
+      transcriptRef.current = result;
       setTranscript(result);
     };
     recognition.onend = () => {
       setListening(false);
-      if (transcript) parseVoiceInput(transcript);
+      if (transcriptRef.current) parseVoiceInput(transcriptRef.current);
     };
     recognition.onerror = () => {
       setListening(false);
-      toast.error('Voice recognition error. Please try again.');
+      toast.error('Could not capture voice. Please try again.');
     };
 
     recognitionRef.current = recognition;
@@ -125,95 +102,91 @@ export default function JourneyPlanner() {
   };
 
   const parseVoiceInput = (text) => {
-    // Simple NLP: extract hospital mentions
     const lowerText = text.toLowerCase();
     setTranscript(text);
-    // Pre-fill form based on voice
     if (lowerText.includes('aiims')) setForm(p => ({ ...p, toHospital: 'AIIMS Mumbai' }));
     else if (lowerText.includes('kem')) setForm(p => ({ ...p, toHospital: 'KEM Hospital' }));
-    toast.success('Voice input captured! Please review and confirm details.');
+    toast.success('Voice captured! Review your trip details below.');
   };
 
-  /* ── Step 1: Find Transport ── */
+  /* ── Step 1 -> 2: Find Transport ── */
   const handleFindTransport = async () => {
     if (!form.fromVillage || !form.toHospital || !form.appointmentDate) {
-      toast.error('Please fill all required fields');
+      toast.error('Please enter your village, hospital, and appointment date.');
       return;
     }
     setLoading(true);
     setAgentLog([]);
-    addLog('LangGraph', 'Initializing patient journey graph...', 'var(--purple)');
-    addLog('Orchestrator', 'Determining agent sequence...', 'var(--blue)');
+    addLog('Coordinator', `Starting route search from ${form.fromVillage} to ${form.toHospital}.`);
 
     try {
-      // Simulate agent pipeline with delays
-      await delay(600);
-      addLog('Travel Agent', `Querying train/bus APIs for ${form.fromVillage} → ${form.toHospital}...`, 'var(--amber)');
-      await delay(800);
-      addLog('Travel Agent', 'Cross-referencing Neo4j Village-Station graph...', 'var(--amber)');
-      await delay(500);
-      addLog('Scam Detector', 'Calculating standard fare from maps data...', 'var(--teal)');
+      await delay(450);
+      addLog('Travel Assistant', 'Checking train and bus schedules.');
+      await delay(450);
+      addLog('Fare Guard', 'Comparing fares against standard government rates.');
 
       const res = await api.post('/agents/transport', form).catch(() => ({
         data: {
           options: [
-            { id: 1, name: 'Malegaon → Mumbai Train', icon: '🚂', fare: 180, duration: '5h 30m', departure: '06:15 AM', type: 'train' },
-            { id: 2, name: 'Malegaon → Mumbai Bus (MSRTC)', icon: '🚌', fare: 220, duration: '6h 45m', departure: '07:00 AM', type: 'bus' },
-            { id: 3, name: 'Shared Auto + Train', icon: '🛺', fare: 260, duration: '4h 45m', departure: '05:45 AM', type: 'combo', scamWarning: 32 },
-          ]
-        }
+            { id: 1, name: `${form.fromVillage} → ${form.toHospital} Express Train`, fare: 180, duration: '5h 30m', departure: '06:15 AM', type: 'train' },
+            { id: 2, name: `${form.fromVillage} → Mumbai MSRTC Bus`, fare: 220, duration: '6h 45m', departure: '07:00 AM', type: 'bus' },
+            { id: 3, name: 'Shared Auto + Train', fare: 260, duration: '4h 45m', departure: '05:45 AM', type: 'combo', scamWarning: 32 },
+          ],
+        },
       }));
 
-      addLog('Scam Detector', 'Fare analysis complete. 1 suspicious option flagged.', 'var(--red)');
+      addLog('Fare Guard', 'Route check finished. Highlighted any overpriced fares.');
       setTransportOptions(res.data.options);
       setStep(2);
     } catch {
-      toast.error('Failed to fetch transport options');
+      toast.error('Unable to load transport options.');
     } finally {
       setLoading(false);
     }
   };
 
-  /* ── Step 2: Find Accommodation ── */
+  /* ── Step 2 -> 3: Find Accommodation ── */
   const handleFindAccommodation = async () => {
-    if (!selectedTransport) { toast.error('Please select a transport option'); return; }
+    if (!selectedTransport) {
+      toast.error('Please select a transport option.');
+      return;
+    }
     setLoading(true);
-    addLog('Accommodation Agent', `Finding verified Dharamshalas near ${form.toHospital}...`, 'var(--purple)');
-    await delay(1000);
-    addLog('Accommodation Agent', 'Updating unified patient itinerary in MongoDB...', 'var(--purple)');
+    addLog('Stay Finder', `Searching verified stays near ${form.toHospital}.`);
 
     try {
+      await delay(550);
       const res = await api.post('/agents/accommodation', { hospital: form.toHospital }).catch(() => ({
         data: {
           options: [
             { id: 1, name: 'Sai Seva Ashram', distance: '0.4 km', price: 0, type: 'Dharamshala', rating: 4.2, verified: true },
             { id: 2, name: 'Hospital Guest House', distance: '0.1 km', price: 350, type: 'Guest House', rating: 4.5, verified: true },
             { id: 3, name: 'Shanti Niwas', distance: '0.8 km', price: 200, type: 'Dharamshala', rating: 3.9, verified: true },
-          ]
-        }
+          ],
+        },
       }));
 
+      addLog('Stay Finder', `Found ${res.data.options?.length || 0} verified stays nearby.`);
       setAccommodations(res.data.options);
       setStep(3);
     } catch {
-      toast.error('Failed to fetch accommodations');
+      toast.error('Unable to load stays.');
     } finally {
       setLoading(false);
     }
   };
 
-  /* ── Step 3: Confirm & Generate Itinerary ── */
+  /* ── Step 3 -> 4: Confirm & Issue Fast Pass ── */
   const handleConfirmItinerary = async () => {
-    if (!selectedAccom) { toast.error('Please select an accommodation'); return; }
+    if (!selectedAccom) {
+      toast.error('Please select a stay option.');
+      return;
+    }
     setLoading(true);
-    addLog('Security Service', 'Verifying patient identity via Aadhaar/Aadhar...', 'var(--red)');
-    await delay(700);
-    addLog('Security Service', 'Signing payload with RSA private key...', 'var(--red)');
-    await delay(500);
-    addLog('Security Service', 'Generating single-use QR token with TTL...', 'var(--amber)');
-    await delay(600);
+    addLog('Security', 'Verifying identity and issuing your signed Fast Pass QR.');
 
     try {
+      await delay(650);
       const res = await api.post('/itineraries', {
         ...form,
         transportId: selectedTransport.id,
@@ -223,105 +196,154 @@ export default function JourneyPlanner() {
           itinerary: {
             id: 'ITN-' + Date.now(),
             status: 'active',
-            qrToken: 'QR-' + Math.random().toString(36).substr(2, 16).toUpperCase(),
-          }
-        }
+            qrToken: 'QR-' + Math.random().toString(36).slice(2, 14).toUpperCase(),
+          },
+        },
       }));
 
-      addLog('MongoDB', 'Itinerary + FastPass record persisted ✓', 'var(--teal)');
+      addLog('Complete', 'Journey saved and Fast Pass is ready.');
       setItinerary(res.data.itinerary);
       setStep(4);
-      toast.success('Itinerary created! Fast Pass issued.');
+      toast.success('Journey confirmed! Fast Pass issued.');
     } catch {
-      toast.error('Failed to create itinerary');
+      toast.error('Could not confirm journey.');
     } finally {
       setLoading(false);
     }
   };
 
-  const delay = (ms) => new Promise(r => setTimeout(r, ms));
-
-  const inputStyle = {
-    width: '100%',
-    padding: '0.75rem 1rem',
-    background: 'var(--bg-secondary)',
-    border: '1px solid var(--border)',
-    borderRadius: 'var(--radius)',
-    color: 'var(--text-primary)',
-    fontSize: '0.9rem',
-    outline: 'none',
-    fontFamily: 'var(--font-body)',
-  };
-
-  const labelStyle = {
-    display: 'block',
-    fontSize: '0.7rem',
-    fontFamily: 'var(--font-mono)',
-    letterSpacing: '0.08em',
-    color: 'var(--text-secondary)',
-    marginBottom: '0.4rem',
-    textTransform: 'uppercase',
+  const getTransportIcon = (type) => {
+    if (type === 'bus') return Bus;
+    if (type === 'combo' || type === 'auto') return Car;
+    return Train;
   };
 
   return (
     <>
       <style>{`
-        .journey-layout { display: grid; grid-template-columns: 1fr 320px; gap: 1.5rem; }
-        .journey-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-        .transport-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
-        .accom-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
-        @media (max-width: 960px) { .journey-layout { grid-template-columns: 1fr; } }
-        @media (max-width: 580px) { .journey-form-grid { grid-template-columns: 1fr; } }
-        .step-line { flex: 1; height: 2px; background: var(--border); margin-top: -1.5rem; }
-        .focus-input:focus { border-color: var(--teal) !important; box-shadow: 0 0 0 3px var(--teal-glow) !important; }
+        .planner-grid {
+          display: grid;
+          grid-template-columns: 1.6fr 1fr;
+          gap: 1.5rem;
+          align-items: start;
+        }
+        .form-2col {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+        .options-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+          gap: 0.9rem;
+        }
+        .stepper {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          margin-bottom: 1.75rem;
+          overflow-x: auto;
+          padding-bottom: 0.25rem;
+        }
+        .step-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.45rem 0.85rem;
+          border-radius: 999px;
+          font-size: 0.82rem;
+          font-weight: 600;
+          white-space: nowrap;
+          border: 1px solid var(--border);
+          background: #FFFFFF;
+          color: var(--text-muted);
+        }
+        .step-pill.active {
+          border-color: var(--teal);
+          background: var(--teal-glow);
+          color: var(--teal-hover);
+        }
+        .step-pill.done {
+          border-color: var(--teal-border);
+          background: #FFFFFF;
+          color: var(--teal);
+        }
+        .step-connector {
+          flex: 1;
+          min-width: 16px;
+          height: 1px;
+          background: var(--border);
+        }
+        @media (max-width: 960px) {
+          .planner-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 580px) {
+          .form-2col { grid-template-columns: 1fr; }
+        }
       `}</style>
 
-      <div style={{ padding: 'clamp(1rem, 3vw, 2rem)', maxWidth: 1400, margin: '0 auto' }}>
+      <div className="page-shell fade-in-up">
         {/* Header */}
-        <div style={{ marginBottom: '2rem' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.4rem' }}>AI Logistics Agent</div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.4rem, 2.5vw, 2rem)', fontWeight: 700 }}>
-            Journey <span style={{ color: 'var(--amber)' }}>Planner</span>
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '0.3rem' }}>
-            Multi-agent AI will handle transport, accommodation, and Fast Pass — automatically.
-          </p>
-        </div>
-
-        {/* Step indicator */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '2rem' }}>
-          <StepBadge num={1} label="Details" active={step === 1} done={step > 1} color="var(--teal)" />
-          <div className="step-line" />
-          <StepBadge num={2} label="Transport" active={step === 2} done={step > 2} color="var(--amber)" />
-          <div className="step-line" />
-          <StepBadge num={3} label="Stay" active={step === 3} done={step > 3} color="var(--purple)" />
-          <div className="step-line" />
-          <StepBadge num={4} label="Fast Pass" active={step === 4} done={false} color="var(--blue)" />
-        </div>
-
-        <div className="journey-layout">
-          {/* ── Main content ── */}
+        <div className="page-header">
           <div>
-            {/* STEP 1: Input Details */}
+            <div className="page-eyebrow">Care Coordinator</div>
+            <h1 className="page-title">Plan a Journey</h1>
+            <p className="page-subtitle">
+              Book verified travel, a nearby stay, and a hospital entry pass in minutes.
+            </p>
+          </div>
+        </div>
+
+        {/* Clean Stepper */}
+        <div className="stepper" aria-label="Journey steps">
+          {STEPS.map((s, idx) => {
+            const done = step > s.num;
+            const active = step === s.num;
+            return (
+              <React.Fragment key={s.num}>
+                <div className={`step-pill${active ? ' active' : ''}${done ? ' done' : ''}`}>
+                  <span style={{
+                    width: 20, height: 20, borderRadius: '50%',
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '0.72rem', fontWeight: 700,
+                    background: done || active ? 'var(--teal)' : 'var(--bg-subtle)',
+                    color: done || active ? '#FFFFFF' : 'var(--text-secondary)',
+                  }}>
+                    {done ? <Check size={12} /> : s.num}
+                  </span>
+                  <span>{s.label}</span>
+                </div>
+                {idx < STEPS.length - 1 && <div className="step-connector" />}
+              </React.Fragment>
+            );
+          })}
+        </div>
+
+        <div className="planner-grid">
+          {/* Main Wizard Card */}
+          <div className="card" style={{ padding: 'clamp(1.25rem, 3vw, 1.75rem)' }}>
+            {/* STEP 1 */}
             {step === 1 && (
-              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                  <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>Journey Details</h2>
-                  {/* Language selector */}
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+                  <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 700 }}>
+                    Where are you travelling?
+                  </h2>
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                     {LANGUAGES.map(l => (
                       <button
                         key={l.code}
+                        type="button"
                         onClick={() => setLang(l.code)}
                         style={{
-                          padding: '0.3rem 0.6rem',
-                          borderRadius: 20,
+                          padding: '0.3rem 0.65rem',
+                          borderRadius: 999,
                           border: `1px solid ${lang === l.code ? 'var(--teal)' : 'var(--border)'}`,
-                          background: lang === l.code ? 'var(--teal-glow)' : 'transparent',
-                          color: lang === l.code ? 'var(--teal)' : 'var(--text-muted)',
-                          fontSize: '0.75rem',
+                          background: lang === l.code ? 'var(--teal-glow)' : '#FFFFFF',
+                          color: lang === l.code ? 'var(--teal-hover)' : 'var(--text-secondary)',
+                          fontSize: '0.78rem',
+                          fontWeight: 500,
                           cursor: 'pointer',
-                          fontFamily: 'var(--font-body)',
                         }}
                       >
                         {l.label}
@@ -330,237 +352,347 @@ export default function JourneyPlanner() {
                   </div>
                 </div>
 
-                {/* Voice input */}
+                {/* Voice Box */}
                 <div style={{
-                  padding: '1.25rem',
-                  background: listening ? 'rgba(0,229,160,0.06)' : 'var(--bg-secondary)',
-                  border: `2px ${listening ? 'solid var(--teal)' : 'dashed var(--border)'}`,
+                  padding: '1rem 1.15rem',
+                  background: listening ? 'var(--teal-glow)' : 'var(--bg-primary)',
+                  border: `1px ${listening ? 'solid var(--teal)' : 'dashed var(--border-bright)'}`,
                   borderRadius: 'var(--radius-lg)',
                   marginBottom: '1.5rem',
-                  transition: 'all 0.3s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '1rem',
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <button
-                      onClick={listening ? stopListening : startListening}
-                      style={{
-                        width: 52, height: 52,
-                        borderRadius: '50%',
-                        border: 'none',
-                        background: listening ? 'var(--red)' : 'var(--teal)',
-                        color: '#fff',
-                        fontSize: '1.3rem',
-                        cursor: 'pointer',
-                        flexShrink: 0,
-                        boxShadow: listening ? '0 0 20px var(--red)' : '0 0 20px rgba(0,229,160,0.3)',
-                        animation: listening ? 'glowPulse 1s infinite' : 'none',
-                      }}
-                    >
-                      {listening ? '⏹' : '🎤'}
-                    </button>
-                    <div>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.2rem' }}>
-                        {listening ? 'Listening...' : 'Speak your destination'}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        {transcript || `Say: "I need to go to AIIMS Mumbai on 20th March"`}
-                      </div>
+                  <button
+                    type="button"
+                    onClick={listening ? stopListening : startListening}
+                    aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+                    style={{
+                      width: 46, height: 46, borderRadius: '50%', border: 'none',
+                      background: listening ? 'var(--red)' : 'var(--teal)',
+                      color: '#FFFFFF', cursor: 'pointer', flexShrink: 0,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      animation: listening ? 'pulseRing 1.4s infinite' : 'none',
+                    }}
+                  >
+                    {listening ? <Square size={18} /> : <Mic size={20} />}
+                  </button>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {listening ? 'Listening… speak now' : 'Tap microphone to speak'}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                      {transcript || 'Example: "I need to visit AIIMS Mumbai next Monday"'}
                     </div>
                   </div>
                 </div>
 
-                {/* Form fields */}
-                <div className="journey-form-grid">
+                {/* Form Fields */}
+                <div className="form-2col">
                   <div>
-                    <label style={labelStyle}>From Village / City *</label>
-                    <input className="focus-input" type="text" placeholder="Malegaon" value={form.fromVillage} onChange={e => setForm(p => ({ ...p, fromVillage: e.target.value }))} style={inputStyle} />
+                    <label className="field-label" htmlFor="from-village">Starting Village / City *</label>
+                    <input
+                      id="from-village"
+                      className="field-input"
+                      type="text"
+                      placeholder="e.g., Malegaon"
+                      value={form.fromVillage}
+                      onChange={e => setForm(p => ({ ...p, fromVillage: e.target.value }))}
+                    />
                   </div>
                   <div>
-                    <label style={labelStyle}>To Hospital *</label>
-                    <input className="focus-input" type="text" placeholder="AIIMS Mumbai" value={form.toHospital} onChange={e => setForm(p => ({ ...p, toHospital: e.target.value }))} style={inputStyle} />
+                    <label className="field-label" htmlFor="to-hospital">Destination Hospital *</label>
+                    <input
+                      id="to-hospital"
+                      className="field-input"
+                      type="text"
+                      placeholder="e.g., AIIMS Mumbai"
+                      value={form.toHospital}
+                      onChange={e => setForm(p => ({ ...p, toHospital: e.target.value }))}
+                    />
                   </div>
                   <div>
-                    <label style={labelStyle}>Appointment Date *</label>
-                    <input className="focus-input" type="date" value={form.appointmentDate} onChange={e => setForm(p => ({ ...p, appointmentDate: e.target.value }))} style={inputStyle} />
+                    <label className="field-label" htmlFor="appt-date">Appointment Date *</label>
+                    <input
+                      id="appt-date"
+                      className="field-input"
+                      type="date"
+                      value={form.appointmentDate}
+                      onChange={e => setForm(p => ({ ...p, appointmentDate: e.target.value }))}
+                    />
                   </div>
                   <div>
-                    <label style={labelStyle}>Appointment Time</label>
-                    <input className="focus-input" type="time" value={form.appointmentTime} onChange={e => setForm(p => ({ ...p, appointmentTime: e.target.value }))} style={inputStyle} />
+                    <label className="field-label" htmlFor="appt-time">Appointment Time</label>
+                    <input
+                      id="appt-time"
+                      className="field-input"
+                      type="time"
+                      value={form.appointmentTime}
+                      onChange={e => setForm(p => ({ ...p, appointmentTime: e.target.value }))}
+                    />
                   </div>
                   <div>
-                    <label style={labelStyle}>Patients Count</label>
-                    <input className="focus-input" type="number" min={1} max={10} value={form.patientsCount} onChange={e => setForm(p => ({ ...p, patientsCount: +e.target.value }))} style={inputStyle} />
+                    <label className="field-label" htmlFor="patients-count">Passengers</label>
+                    <input
+                      id="patients-count"
+                      className="field-input"
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={form.patientsCount}
+                      onChange={e => setForm(p => ({ ...p, patientsCount: +e.target.value }))}
+                    />
                   </div>
                   <div>
-                    <label style={labelStyle}>Special Needs</label>
-                    <input className="focus-input" type="text" placeholder="e.g., Wheelchair access" value={form.specialNeeds} onChange={e => setForm(p => ({ ...p, specialNeeds: e.target.value }))} style={inputStyle} />
+                    <label className="field-label" htmlFor="special-needs">Accessibility / Notes</label>
+                    <input
+                      id="special-needs"
+                      className="field-input"
+                      type="text"
+                      placeholder="e.g., Wheelchair assistance"
+                      value={form.specialNeeds}
+                      onChange={e => setForm(p => ({ ...p, specialNeeds: e.target.value }))}
+                    />
                   </div>
                 </div>
 
-                <button
-                  onClick={handleFindTransport}
-                  disabled={loading}
-                  style={{
-                    marginTop: '1.5rem',
-                    padding: '0.875rem 2rem',
-                    background: loading ? 'var(--teal-dim)' : 'var(--teal)',
-                    border: 'none',
-                    borderRadius: 'var(--radius)',
-                    color: '#080d12',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: '0.9rem',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    display: 'flex', alignItems: 'center', gap: '0.5rem',
-                    boxShadow: '0 4px 16px rgba(0,229,160,0.25)',
-                  }}
-                >
-                  {loading
-                    ? <><span style={{ width: 16, height: 16, border: '2px solid #080d12', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Running Agents...</>
-                    : '◎ Find Best Route →'
-                  }
-                </button>
+                <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn btn-primary" onClick={handleFindTransport} disabled={loading}>
+                    {loading ? 'Finding best routes…' : <>Find Routes <ArrowRight size={16} /></>}
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* STEP 2: Transport */}
+            {/* STEP 2 */}
             {step === 2 && (
-              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '0.5rem' }}>Select Transport</h2>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
-                  {form.fromVillage} → {form.toHospital} · {new Date(form.appointmentDate).toLocaleDateString('en-IN')}
-                </p>
-                <div className="transport-grid">
-                  {transportOptions.map(opt => (
-                    <TransportCard key={opt.id} option={opt} selected={selectedTransport?.id === opt.id} onSelect={setSelectedTransport} />
-                  ))}
-                </div>
-                <button
-                  onClick={handleFindAccommodation}
-                  disabled={loading || !selectedTransport}
-                  style={{
-                    marginTop: '1.5rem',
-                    padding: '0.875rem 2rem',
-                    background: selectedTransport ? 'var(--amber)' : 'var(--bg-secondary)',
-                    border: `1px solid ${selectedTransport ? 'var(--amber)' : 'var(--border)'}`,
-                    borderRadius: 'var(--radius)',
-                    color: selectedTransport ? '#080d12' : 'var(--text-muted)',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700, fontSize: '0.9rem',
-                    cursor: selectedTransport && !loading ? 'pointer' : 'not-allowed',
-                  }}
-                >
-                  {loading ? 'Finding Stays...' : '⬢ Find Accommodation →'}
-                </button>
-              </div>
-            )}
-
-            {/* STEP 3: Accommodation */}
-            {step === 3 && (
-              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '0.5rem' }}>Select Accommodation</h2>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
-                  Verified stays near {form.toHospital}
-                </p>
-                <div className="accom-grid">
-                  {accommodations.map(acc => (
-                    <div
-                      key={acc.id}
-                      onClick={() => setSelectedAccom(acc)}
-                      style={{
-                        padding: '1rem',
-                        background: selectedAccom?.id === acc.id ? 'var(--purple-glow)' : 'var(--bg-secondary)',
-                        border: `1px solid ${selectedAccom?.id === acc.id ? 'var(--purple)' : 'var(--border)'}`,
-                        borderRadius: 'var(--radius-lg)',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s',
-                      }}
-                    >
-                      <div style={{ fontWeight: 600, marginBottom: '0.3rem' }}>{acc.name}</div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{acc.type} · {acc.distance}</div>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--teal)', fontFamily: 'var(--font-mono)', marginTop: '0.4rem' }}>
-                        {acc.price === 0 ? 'FREE' : `₹${acc.price}/night`}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--amber)', marginTop: '0.2rem' }}>★ {acc.rating}</div>
-                      {acc.verified && (
-                        <div style={{ marginTop: '0.4rem', fontSize: '0.7rem', color: 'var(--teal)', fontFamily: 'var(--font-mono)' }}>✓ VERIFIED</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <button
-                  onClick={handleConfirmItinerary}
-                  disabled={loading || !selectedAccom}
-                  style={{
-                    marginTop: '1.5rem',
-                    padding: '0.875rem 2rem',
-                    background: selectedAccom ? 'var(--purple)' : 'var(--bg-secondary)',
-                    border: 'none',
-                    borderRadius: 'var(--radius)',
-                    color: selectedAccom ? '#fff' : 'var(--text-muted)',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700, fontSize: '0.9rem',
-                    cursor: selectedAccom && !loading ? 'pointer' : 'not-allowed',
-                    boxShadow: selectedAccom ? '0 4px 16px rgba(155,89,255,0.3)' : 'none',
-                  }}
-                >
-                  {loading ? 'Generating Fast Pass...' : '⬢ Confirm & Generate Fast Pass →'}
-                </button>
-              </div>
-            )}
-
-            {/* STEP 4: Success */}
-            {step === 4 && itinerary && (
-              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--teal-dim)', borderRadius: 'var(--radius-lg)', padding: '2rem', textAlign: 'center' }}>
-                <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>✅</div>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--teal)', marginBottom: '0.5rem' }}>
-                  Fast Pass Issued!
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  Choose your transport
                 </h2>
-                <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-                  Your journey is planned. Show the QR at hospital gate.
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1.25rem' }}>
+                  {form.fromVillage} → {form.toHospital} · {new Date(form.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
-                <div style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--radius)', padding: '1rem', display: 'inline-block', marginBottom: '1.5rem' }}>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>ITINERARY ID</div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', color: 'var(--teal)' }}>{itinerary.id}</div>
+
+                <div className="options-grid">
+                  {transportOptions.map(opt => {
+                    const selected = selectedTransport?.id === opt.id;
+                    const Icon = getTransportIcon(opt.type);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedTransport(opt)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '1rem',
+                          borderRadius: 'var(--radius-lg)',
+                          border: `1.5px solid ${selected ? 'var(--teal)' : 'var(--border)'}`,
+                          background: selected ? 'var(--teal-glow)' : '#FFFFFF',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.7rem' }}>
+                          <div style={{
+                            width: 34, height: 34, borderRadius: 9,
+                            background: selected ? '#FFFFFF' : 'var(--bg-subtle)',
+                            color: selected ? 'var(--teal)' : 'var(--text-secondary)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          }}>
+                            <Icon size={18} />
+                          </div>
+                          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                            ₹{opt.fare}
+                          </span>
+                        </div>
+                        <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                          {opt.name}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          {opt.duration} · Departs {opt.departure}
+                        </div>
+                        {opt.scamWarning ? (
+                          <div style={{
+                            marginTop: '0.65rem', padding: '0.35rem 0.55rem',
+                            background: 'var(--red-glow)', border: '1px solid var(--red-border)',
+                            borderRadius: 8, fontSize: '0.74rem', fontWeight: 600, color: 'var(--red)',
+                            display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                          }}>
+                            <AlertTriangle size={13} /> {opt.scamWarning}% above standard fare
+                          </div>
+                        ) : (
+                          <div style={{
+                            marginTop: '0.65rem', fontSize: '0.74rem', fontWeight: 600, color: 'var(--teal-hover)',
+                            display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                          }}>
+                            <ShieldCheck size={13} /> Fair standard fare
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
+
+                <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setStep(1)}>
+                    <ArrowLeft size={16} /> Back
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={handleFindAccommodation} disabled={loading || !selectedTransport}>
+                    {loading ? 'Searching stays…' : <>Choose Stay <ArrowRight size={16} /></>}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 3 */}
+            {step === 3 && (
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.25rem' }}>
+                  Choose a verified stay
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1.25rem' }}>
+                  Trusted shelters and guest houses near {form.toHospital}
+                </p>
+
+                <div className="options-grid">
+                  {accommodations.map(acc => {
+                    const selected = selectedAccom?.id === acc.id;
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        onClick={() => setSelectedAccom(acc)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '1rem',
+                          borderRadius: 'var(--radius-lg)',
+                          border: `1.5px solid ${selected ? 'var(--teal)' : 'var(--border)'}`,
+                          background: selected ? 'var(--teal-glow)' : '#FFFFFF',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                          <span style={{
+                            fontSize: '0.72rem', fontWeight: 600, padding: '0.2rem 0.55rem',
+                            borderRadius: 999,
+                            background: acc.price === 0 ? 'var(--teal-glow)' : 'var(--bg-subtle)',
+                            color: acc.price === 0 ? 'var(--teal-hover)' : 'var(--text-secondary)',
+                          }}>
+                            {acc.type}
+                          </span>
+                          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.95rem', color: acc.price === 0 ? 'var(--teal-hover)' : 'var(--text-primary)' }}>
+                            {acc.price === 0 ? 'FREE' : `₹${acc.price}/night`}
+                          </span>
+                        </div>
+                        <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                          {acc.name}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                            <MapPin size={13} /> {acc.distance}
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--amber)' }}>
+                            <Star size={13} fill="var(--amber)" /> {acc.rating}
+                          </span>
+                        </div>
+                        {acc.verified && (
+                          <div style={{ marginTop: '0.55rem', fontSize: '0.74rem', fontWeight: 600, color: 'var(--teal-hover)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                            <ShieldCheck size={13} /> Verified Stay
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setStep(2)}>
+                    <ArrowLeft size={16} /> Back
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={handleConfirmItinerary} disabled={loading || !selectedAccom}>
+                    {loading ? 'Issuing Fast Pass…' : <>Confirm & Issue Pass <ArrowRight size={16} /></>}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 4 */}
+            {step === 4 && itinerary && (
+              <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem' }}>
+                <div style={{
+                  width: 56, height: 56, borderRadius: '50%',
+                  background: 'var(--teal-glow)', border: '1px solid var(--teal-border)',
+                  color: 'var(--teal)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  marginBottom: '1rem',
+                }}>
+                  <CheckCircle2 size={28} />
+                </div>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', fontWeight: 700, marginBottom: '0.4rem' }}>
+                  Your Fast Pass is Ready
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+                  Present your digital QR pass at the {form.toHospital} entry gate.
+                </p>
+
+                <div style={{
+                  display: 'inline-block',
+                  background: 'var(--bg-primary)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius)',
+                  padding: '0.85rem 1.5rem',
+                  marginBottom: '1.5rem',
+                }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Itinerary Reference
+                  </div>
+                  <div className="mono" style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--teal-hover)', marginTop: '0.2rem' }}>
+                    {itinerary.id}
+                  </div>
+                </div>
+
                 <div>
-                  <a href="/hospital-entry" style={{
-                    display: 'inline-block',
-                    padding: '0.75rem 1.5rem',
-                    background: 'var(--teal)',
-                    borderRadius: 'var(--radius)',
-                    color: '#080d12',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                  }}>
-                    View Fast Pass QR →
-                  </a>
+                  <Link to="/hospital-entry" className="btn btn-primary">
+                    Open Fast Pass QR <ArrowRight size={16} />
+                  </Link>
                 </div>
               </div>
             )}
           </div>
 
-          {/* ── Agent Log Panel ── */}
-          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '1.25rem', height: 'fit-content', position: 'sticky', top: '1rem' }}>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '0.875rem', fontWeight: 700, marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ color: 'var(--teal)' }}>◉</span> Agent Pipeline
-            </h3>
-            <div ref={logRef} style={{ maxHeight: 400, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {agentLog.length === 0 ? (
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
-                  // Agents will activate when you submit
-                </div>
-              ) : agentLog.map((l, i) => (
-                <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', padding: '0.4rem 0.6rem', background: 'var(--bg-secondary)', borderRadius: 4, borderLeft: `2px solid ${l.color}` }}>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.65rem' }}>{l.time}</span>
-                  <br />
-                  <span style={{ color: l.color }}>[ {l.agent} ]</span>
-                  <br />
-                  <span style={{ color: 'var(--text-secondary)' }}>{l.msg}</span>
-                </div>
-              ))}
+          {/* Side Progress Panel */}
+          <aside className="card" style={{ padding: '1.25rem', position: 'sticky', top: '1.25rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
+              <Sparkles size={17} color="var(--teal)" />
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '0.95rem', fontWeight: 700 }}>
+                Assistant Activity
+              </h3>
             </div>
-          </div>
+
+            {agentLog.length === 0 ? (
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                Your care assistants will check routes, verify fair prices, and find safe hospital stays once you submit.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxHeight: 360, overflowY: 'auto' }}>
+                {agentLog.map((l, i) => (
+                  <div key={i} style={{
+                    padding: '0.65rem 0.8rem',
+                    background: 'var(--bg-primary)',
+                    borderRadius: 'var(--radius)',
+                    border: '1px solid var(--border-subtle)',
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
+                      <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--teal-hover)' }}>{l.agent}</span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{l.time}</span>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>{l.msg}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </aside>
         </div>
       </div>
     </>

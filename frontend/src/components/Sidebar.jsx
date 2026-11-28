@@ -1,13 +1,25 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Route,
+  QrCode,
+  CalendarCheck,
+  Activity,
+  HeartPulse,
+  LogOut,
+  Menu,
+  X,
+  Plus,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const navItems = [
-  { path: '/dashboard',       label: 'Dashboard',       icon: '⬡', color: 'var(--teal)' },
-  { path: '/journey',         label: 'Journey Planner', icon: '◎', color: 'var(--amber)' },
-  { path: '/hospital-entry',  label: 'Hospital Entry',  icon: '⬢', color: 'var(--purple)' },
-  { path: '/itineraries',     label: 'Itineraries',     icon: '◈', color: 'var(--blue)' },
-  { path: '/agents',          label: 'Agent Monitor',   icon: '◉', color: 'var(--red)' },
+  { path: '/dashboard',      label: 'Overview',        icon: LayoutDashboard },
+  { path: '/journey',        label: 'Plan Journey',    icon: Route },
+  { path: '/hospital-entry', label: 'Fast Pass QR',    icon: QrCode },
+  { path: '/itineraries',    label: 'My Trips',        icon: CalendarCheck },
+  { path: '/agents',         label: 'Care Assistants', icon: Activity },
 ];
 
 export default function Sidebar() {
@@ -21,46 +33,282 @@ export default function Sidebar() {
   };
 
   const initials = user
-    ? `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
+    ? `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || 'U'
     : 'U';
 
   return (
     <>
       <style>{`
-        /* ── Sidebar base ── */
         .sidebar {
-          width: 240px;
+          width: 256px;
           min-height: 100vh;
           background: var(--bg-secondary);
           border-right: 1px solid var(--border);
           display: flex;
           flex-direction: column;
-          padding: 1.5rem 0;
+          padding: 1.25rem 0.875rem;
           position: sticky;
           top: 0;
+          height: 100vh;
           flex-shrink: 0;
-          transition: transform 0.3s ease;
+          transition: transform 0.25s ease;
           z-index: 100;
         }
 
-        /* ── Tablet: collapse to icon-only ── */
-        @media (max-width: 1024px) and (min-width: 641px) {
-          .sidebar { width: 64px; }
-          .sidebar .nav-label,
-          .sidebar .sidebar-logo-text,
-          .sidebar .user-info,
-          .sidebar .logout-label { display: none; }
-          .sidebar .nav-item { justify-content: center; padding: 0.75rem; }
-          .sidebar .logo-row { justify-content: center; padding: 0 0.5rem; }
-          .sidebar .user-block { justify-content: center; padding: 1rem 0.5rem; }
-          .sidebar .logout-btn { justify-content: center; padding: 0.75rem; }
+        .sidebar-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0.25rem 0.5rem 1.25rem;
+          border-bottom: 1px solid var(--border-subtle);
+          margin-bottom: 1rem;
         }
 
-        /* ── Mobile: off-canvas drawer ── */
+        .brand-link {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          text-decoration: none;
+          color: var(--text-primary);
+        }
+
+        .brand-mark {
+          width: 36px;
+          height: 36px;
+          border-radius: 10px;
+          background: var(--teal);
+          color: #FFFFFF;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
+        }
+
+        .brand-title {
+          font-family: var(--font-display);
+          font-weight: 700;
+          font-size: 0.95rem;
+          line-height: 1.2;
+          letter-spacing: -0.01em;
+        }
+
+        .brand-sub {
+          font-size: 0.72rem;
+          color: var(--text-muted);
+          font-weight: 500;
+        }
+
+        .sidebar-cta {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.45rem;
+          padding: 0.65rem 0.9rem;
+          margin-bottom: 1rem;
+          background: var(--teal);
+          color: #FFFFFF;
+          border-radius: var(--radius);
+          font-size: 0.875rem;
+          font-weight: 600;
+          text-decoration: none;
+          box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
+          transition: background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .sidebar-cta:hover {
+          background: var(--teal-hover);
+          box-shadow: 0 4px 12px rgba(13, 148, 136, 0.22);
+        }
+
+        .nav-list {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+        }
+
+        .nav-item {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          padding: 0.65rem 0.75rem;
+          border-radius: var(--radius);
+          color: var(--text-secondary);
+          text-decoration: none;
+          font-size: 0.875rem;
+          font-weight: 500;
+          transition: background-color 0.15s ease, color 0.15s ease;
+          white-space: nowrap;
+        }
+
+        .nav-item:hover {
+          color: var(--text-primary);
+          background: var(--bg-subtle);
+        }
+
+        .nav-item.active {
+          color: var(--teal-hover);
+          background: var(--teal-glow);
+          font-weight: 600;
+        }
+
+        .nav-item.active .nav-icon {
+          color: var(--teal);
+        }
+
+        .nav-icon {
+          flex-shrink: 0;
+          color: var(--text-muted);
+          transition: color 0.15s ease;
+        }
+
+        .sidebar-footer {
+          margin-top: auto;
+          padding-top: 0.75rem;
+          border-top: 1px solid var(--border);
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .user-block {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          padding: 0.5rem;
+          border-radius: var(--radius);
+        }
+
+        .user-avatar {
+          width: 36px;
+          height: 36px;
+          border-radius: 50%;
+          background: var(--teal-glow);
+          border: 1px solid var(--teal-border);
+          color: var(--teal-hover);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-family: var(--font-display);
+          font-weight: 700;
+          font-size: 0.8rem;
+          flex-shrink: 0;
+        }
+
+        .user-info {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .user-name {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: var(--text-primary);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .user-role {
+          font-size: 0.72rem;
+          color: var(--text-muted);
+          text-transform: capitalize;
+        }
+
+        .logout-btn {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          width: 100%;
+          padding: 0.55rem 0.75rem;
+          background: none;
+          border: none;
+          border-radius: var(--radius);
+          color: var(--text-secondary);
+          font-size: 0.85rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .logout-btn:hover {
+          background: var(--red-glow);
+          color: var(--red);
+        }
+
+        .mobile-topbar {
+          display: none;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0.875rem 1.125rem;
+          background: var(--bg-secondary);
+          border-bottom: 1px solid var(--border);
+          position: sticky;
+          top: 0;
+          z-index: 90;
+        }
+
+        .mobile-close {
+          display: none;
+          background: none;
+          border: none;
+          color: var(--text-secondary);
+          cursor: pointer;
+          padding: 0.25rem;
+        }
+
+        .hamburger {
+          background: #FFFFFF;
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          color: var(--text-primary);
+          cursor: pointer;
+          padding: 0.45rem;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .sidebar-overlay {
+          display: none;
+          position: fixed;
+          inset: 0;
+          background: rgba(15, 23, 42, 0.35);
+          z-index: 99;
+          backdrop-filter: blur(2px);
+        }
+
+        @media (max-width: 1024px) and (min-width: 641px) {
+          .sidebar {
+            width: 76px;
+            padding: 1.25rem 0.6rem;
+          }
+          .sidebar .brand-text,
+          .sidebar .nav-label,
+          .sidebar .cta-label,
+          .sidebar .user-info,
+          .sidebar .logout-label {
+            display: none;
+          }
+          .sidebar .sidebar-header {
+            justify-content: center;
+            padding: 0.25rem 0 1.25rem;
+          }
+          .sidebar .nav-item,
+          .sidebar .user-block,
+          .sidebar .logout-btn,
+          .sidebar .sidebar-cta {
+            justify-content: center;
+            padding: 0.7rem;
+          }
+        }
+
         @media (max-width: 640px) {
           .sidebar {
             position: fixed;
-            left: 0; top: 0; bottom: 0;
+            left: 0;
+            top: 0;
+            bottom: 0;
             transform: translateX(-100%);
             box-shadow: var(--shadow-lg);
           }
@@ -73,234 +321,81 @@ export default function Sidebar() {
           .mobile-topbar {
             display: flex;
           }
+          .mobile-close {
+            display: flex;
+          }
         }
-
-        /* ── Mobile top bar ── */
-        .mobile-topbar {
-          display: none;
-          align-items: center;
-          justify-content: space-between;
-          padding: 1rem 1.25rem;
-          background: var(--bg-secondary);
-          border-bottom: 1px solid var(--border);
-          position: sticky;
-          top: 0;
-          z-index: 90;
-        }
-        .mobile-topbar-logo {
-          font-family: var(--font-display);
-          font-weight: 700;
-          font-size: 0.85rem;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
-          color: var(--text-primary);
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-        .hamburger {
-          background: none;
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          color: var(--text-primary);
-          cursor: pointer;
-          padding: 0.4rem 0.6rem;
-          font-size: 1.1rem;
-          display: flex;
-          align-items: center;
-        }
-
-        /* ── Overlay ── */
-        .sidebar-overlay {
-          display: none;
-          position: fixed;
-          inset: 0;
-          background: rgba(0,0,0,0.6);
-          z-index: 99;
-          backdrop-filter: blur(2px);
-        }
-
-        /* ── Nav items ── */
-        .nav-item {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          padding: 0.7rem 1.25rem;
-          color: var(--text-secondary);
-          text-decoration: none;
-          font-size: 0.875rem;
-          font-weight: 500;
-          border-left: 2px solid transparent;
-          transition: all 0.15s;
-          white-space: nowrap;
-        }
-        .nav-item:hover {
-          color: var(--text-primary);
-          background: var(--bg-card);
-        }
-        .nav-item.active {
-          color: var(--text-primary);
-          background: var(--bg-card);
-          border-left-color: var(--teal);
-        }
-        .nav-icon {
-          font-size: 1.1rem;
-          line-height: 1;
-          flex-shrink: 0;
-        }
-        .nav-label {
-          font-family: var(--font-body);
-        }
-
-        /* ── Logo row ── */
-        .logo-row {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          padding: 0 1.25rem 1.5rem;
-          border-bottom: 1px solid var(--border);
-          margin-bottom: 1.25rem;
-        }
-        .logo-dot {
-          width: 32px; height: 32px;
-          border-radius: 50%;
-          background: var(--teal);
-          box-shadow: 0 0 16px rgba(0,229,160,0.4);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 1rem;
-          flex-shrink: 0;
-        }
-        .sidebar-logo-text {
-          font-family: var(--font-display);
-          font-weight: 700;
-          font-size: 0.75rem;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
-          color: var(--text-primary);
-          line-height: 1.3;
-        }
-
-        /* ── User block ── */
-        .user-block {
-          margin-top: auto;
-          padding: 1rem 1.25rem;
-          border-top: 1px solid var(--border);
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-        .user-avatar {
-          width: 34px; height: 34px;
-          border-radius: 50%;
-          background: linear-gradient(135deg, var(--teal-dim), var(--blue-dim));
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-family: var(--font-display);
-          font-weight: 700;
-          font-size: 0.75rem;
-          color: #fff;
-          flex-shrink: 0;
-        }
-        .user-info {
-          flex: 1;
-          min-width: 0;
-        }
-        .user-name {
-          font-size: 0.8rem;
-          font-weight: 600;
-          color: var(--text-primary);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .user-role {
-          font-size: 0.7rem;
-          color: var(--text-muted);
-          font-family: var(--font-mono);
-          text-transform: uppercase;
-        }
-        .logout-btn {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          width: 100%;
-          padding: 0.6rem 1.25rem;
-          background: none;
-          border: none;
-          color: var(--text-secondary);
-          font-size: 0.875rem;
-          cursor: pointer;
-          text-align: left;
-          transition: color 0.15s;
-          font-family: var(--font-body);
-          white-space: nowrap;
-        }
-        .logout-btn:hover {
-          color: var(--red);
-        }
-        .logout-label {}
       `}</style>
 
-      {/* Mobile top bar */}
-      <div className="mobile-topbar">
-        <div className="mobile-topbar-logo">
-          <span style={{ color: 'var(--teal)' }}>✚</span>
-          Agentic Healthcare
-        </div>
+      {/* Mobile Header */}
+      <header className="mobile-topbar">
+        <Link to="/dashboard" className="brand-link">
+          <div className="brand-mark" style={{ width: 32, height: 32 }}>
+            <HeartPulse size={18} />
+          </div>
+          <span className="brand-title">Agentic Healthcare</span>
+        </Link>
         <button className="hamburger" onClick={() => setMobileOpen(true)} aria-label="Open menu">
-          ☰
+          <Menu size={20} />
         </button>
-      </div>
+      </header>
 
-      {/* Mobile overlay */}
+      {/* Mobile Overlay */}
       {mobileOpen && (
         <div className="sidebar-overlay" onClick={() => setMobileOpen(false)} />
       )}
 
       {/* Sidebar */}
-      <nav className={`sidebar${mobileOpen ? ' open' : ''}`}>
-        {/* Logo */}
-        <div className="logo-row">
-          <div className="logo-dot">✚</div>
-          <div className="sidebar-logo-text">
-            Agentic<br />Healthcare
-          </div>
+      <aside className={`sidebar${mobileOpen ? ' open' : ''}`}>
+        <div className="sidebar-header">
+          <Link to="/dashboard" className="brand-link" onClick={() => setMobileOpen(false)}>
+            <div className="brand-mark">
+              <HeartPulse size={20} />
+            </div>
+            <div className="brand-text">
+              <div className="brand-title">Agentic Care</div>
+              <div className="brand-sub">Patient Portal</div>
+            </div>
+          </Link>
+          <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close menu">
+            <X size={20} />
+          </button>
         </div>
 
-        {/* Nav links */}
-        {navItems.map(item => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-            onClick={() => setMobileOpen(false)}
-          >
-            <span className="nav-icon" style={{ color: item.color }}>{item.icon}</span>
-            <span className="nav-label">{item.label}</span>
-          </NavLink>
-        ))}
+        <Link to="/journey" className="sidebar-cta" onClick={() => setMobileOpen(false)}>
+          <Plus size={17} />
+          <span className="cta-label">New Journey</span>
+        </Link>
 
-        {/* Spacer */}
-        <div style={{ flex: 1 }} />
+        <nav className="nav-list" aria-label="Primary Navigation">
+          {navItems.map(({ path, label, icon: Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              onClick={() => setMobileOpen(false)}
+            >
+              <Icon size={18} className="nav-icon" />
+              <span className="nav-label">{label}</span>
+            </NavLink>
+          ))}
+        </nav>
 
-        {/* Logout */}
-        <button className="logout-btn" onClick={handleLogout}>
-          <span style={{ color: 'var(--red)' }}>⏻</span>
-          <span className="logout-label">Sign Out</span>
-        </button>
-
-        {/* User block */}
-        <div className="user-block">
-          <div className="user-avatar">{initials}</div>
-          <div className="user-info">
-            <div className="user-name">{user?.firstName} {user?.lastName}</div>
-            <div className="user-role">{user?.role ?? 'patient'}</div>
+        <div className="sidebar-footer">
+          <div className="user-block">
+            <div className="user-avatar">{initials}</div>
+            <div className="user-info">
+              <div className="user-name">{user?.firstName} {user?.lastName}</div>
+              <div className="user-role">{user?.role ?? 'patient'}</div>
+            </div>
           </div>
+
+          <button className="logout-btn" onClick={handleLogout}>
+            <LogOut size={17} />
+            <span className="logout-label">Sign out</span>
+          </button>
         </div>
-      </nav>
+      </aside>
     </>
   );
 }

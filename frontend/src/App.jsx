@@ -10,7 +10,7 @@ import JourneyPlanner from './pages/JourneyPlanner';
 import HospitalEntry from './pages/HospitalEntry';
 import './styles/globals.css';
 
-/* ── Lazy load other pages ─────────────────────────────────────────── */
+/* ── Lazy load secondary pages ─────────────────────────────────────── */
 const Itineraries = React.lazy(() => import('./pages/Itineraries'));
 const AgentMonitor = React.lazy(() => import('./pages/AgentMonitor'));
 const Onboarding = React.lazy(() => import('./pages/Onboarding'));
@@ -28,17 +28,18 @@ function ProtectedLayout() {
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'column',
-        gap: '1rem',
+        gap: '0.9rem',
       }}>
         <div style={{
-          width: 48, height: 48,
+          width: 38,
+          height: 38,
           border: '3px solid var(--border)',
           borderTopColor: 'var(--teal)',
           borderRadius: '50%',
-          animation: 'spin 0.9s linear infinite',
+          animation: 'spin 0.85s linear infinite',
         }} />
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
-          LOADING PLATFORM...
+        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+          Loading your care portal...
         </div>
       </div>
     );
@@ -48,12 +49,29 @@ function ProtectedLayout() {
 
   return (
     <AgentStatusProvider>
-      <div style={{ display: 'flex', minHeight: '100vh' }}>
+      <style>{`
+        .app-shell {
+          display: flex;
+          min-height: 100vh;
+          background: var(--bg-primary);
+        }
+        .app-main {
+          flex: 1;
+          min-width: 0;
+          overflow-x: hidden;
+        }
+        @media (max-width: 640px) {
+          .app-shell {
+            flex-direction: column;
+          }
+        }
+      `}</style>
+      <div className="app-shell">
         <Sidebar />
-        <main style={{ flex: 1, overflow: 'auto', background: 'var(--bg-primary)' }}>
+        <main className="app-main">
           <React.Suspense fallback={
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
-              Loading module...
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              Loading...
             </div>
           }>
             <Outlet />
@@ -81,14 +99,16 @@ export default function App() {
           position="top-right"
           toastOptions={{
             style: {
-              background: 'var(--bg-card)',
+              background: '#FFFFFF',
               color: 'var(--text-primary)',
               border: '1px solid var(--border)',
+              boxShadow: 'var(--shadow-md)',
+              borderRadius: '12px',
               fontFamily: 'var(--font-body)',
               fontSize: '0.875rem',
             },
-            success: { iconTheme: { primary: 'var(--teal)', secondary: '#080d12' } },
-            error: { iconTheme: { primary: 'var(--red)', secondary: '#fff' } },
+            success: { iconTheme: { primary: '#0D9488', secondary: '#FFFFFF' } },
+            error: { iconTheme: { primary: '#DC2626', secondary: '#FFFFFF' } },
           }}
         />
 

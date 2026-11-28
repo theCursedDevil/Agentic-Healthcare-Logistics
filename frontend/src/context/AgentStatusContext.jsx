@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 
 const AgentStatusContext = createContext(null);
@@ -15,6 +15,32 @@ export const AgentStatusProvider = ({ children }) => {
   const [activeJob, setActiveJob] = useState(null);
   const [logs, setLogs] = useState([]);
   const wsRef = useRef(null);
+
+  const addLog = useCallback((agent, message) => {
+    setLogs(prev => [
+      { agent, message, timestamp: new Date().toISOString() },
+      ...prev.slice(0, 49), // keep last 50
+    ]);
+  }, []);
+
+  const handleWsMessage = useCallback((msg) => {
+    switch (msg.type) {
+      case 'AGENT_STATUS':
+        setAgentStatus(prev => ({ ...prev, [msg.agent]: msg.status }));
+        addLog(msg.agent, msg.message || `${msg.agent} → ${msg.status}`);
+        break;
+      case 'JOB_START':
+        setActiveJob(msg.jobId);
+        addLog('orchestrator', `Job ${msg.jobId} started`);
+        break;
+      case 'JOB_COMPLETE':
+        setActiveJob(null);
+        addLog('orchestrator', `Job ${msg.jobId} completed`);
+        break;
+      default:
+        break;
+    }
+  }, [addLog]);
 
   useEffect(() => {
     if (!user) return;
@@ -40,33 +66,7 @@ export const AgentStatusProvider = ({ children }) => {
     };
 
     return () => ws.close();
-  }, [user]);
-
-  const handleWsMessage = (msg) => {
-    switch (msg.type) {
-      case 'AGENT_STATUS':
-        setAgentStatus(prev => ({ ...prev, [msg.agent]: msg.status }));
-        addLog(msg.agent, msg.message || `${msg.agent} → ${msg.status}`);
-        break;
-      case 'JOB_START':
-        setActiveJob(msg.jobId);
-        addLog('orchestrator', `Job ${msg.jobId} started`);
-        break;
-      case 'JOB_COMPLETE':
-        setActiveJob(null);
-        addLog('orchestrator', `Job ${msg.jobId} completed`);
-        break;
-      default:
-        break;
-    }
-  };
-
-  const addLog = (agent, message) => {
-    setLogs(prev => [
-      { agent, message, timestamp: new Date().toISOString() },
-      ...prev.slice(0, 49), // keep last 50
-    ]);
-  };
+  }, [user, addLog, handleWsMessage]);
 
   const sendMessage = (payload) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {

@@ -1,4 +1,4 @@
-# Agentic Healthcare — Logistics Platform
+# Agentic-Healthcare-Logistics
 
 > **Zero-Middleman Care Coordination** — AI-powered MERN + FastAPI platform that helps rural patients navigate their entire healthcare journey — transport, accommodation, and hospital entry — automatically.
 
@@ -26,7 +26,7 @@
 ## 📁 Project Structure
 
 ```
-healthcare-logistics/
+Agentic-Healthcare-Logistics/
 ├── frontend/                   React 18 — responsive patient UI
 │   ├── public/index.html
 │   └── src/
@@ -161,8 +161,8 @@ healthcare-logistics/
 ### Option A — Docker (one command)
 
 ```bash
-git clone <your-repo-url>
-cd healthcare-logistics
+git clone https://github.com/theCursedDevil/Agentic-Healthcare-Logistics.git
+cd Agentic-Healthcare-Logistics
 
 # Copy and fill environment variables
 cp .env.example .env
