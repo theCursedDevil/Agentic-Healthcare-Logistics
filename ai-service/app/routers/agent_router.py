@@ -15,14 +15,38 @@ from app.agents.accommodation_agent  import accommodation_node
 from app.agents.security_agent       import get_public_key_pem
 from app.tools.hospital_tool         import get_hospital_info, check_opd_availability
 from app.tools.voice_tool            import transcribe_audio, parse_voice_for_hospital
-from app.graph.checkpointer          import MongoCheckpointer
+from app.graph.checkpointer          import MongoCheckpointer, get_mongo_client
 from config import get_settings
 
 router   = APIRouter(prefix="/agents", tags=["Agents"])
 settings = get_settings()
 
-# In-memory status store (replace with Redis in production)
+# In-memory fallback cache; primary job state is persisted to MongoDB so multi-worker deployments stay consistent.
 _job_status: dict[str, dict] = {}
+
+
+async def _set_job_status(job_id: str, payload: dict) -> None:
+    _job_status[job_id] = payload
+    try:
+        db = get_mongo_client()[settings.MONGO_DB_NAME]
+        await db["agent_jobs"].update_one(
+            {"job_id": job_id},
+            {"$set": {"job_id": job_id, **payload}},
+            upsert=True,
+        )
+    except Exception as e:
+        logger.debug(f"Job status Mongo persist skipped: {e}")
+
+
+async def _get_job_status_doc(job_id: str) -> Optional[dict]:
+    try:
+        db = get_mongo_client()[settings.MONGO_DB_NAME]
+        doc = await db["agent_jobs"].find_one({"job_id": job_id}, {"_id": 0})
+        if doc:
+            return doc
+    except Exception:
+        pass
+    return _job_status.get(job_id)
 
 
 # ── Request models ─────────────────────────────────────────────────
@@ -76,10 +100,10 @@ async def run_full_journey(req: JourneyRequest, background_tasks: BackgroundTask
     Can be run async (returns job_id immediately) or sync (waits for result).
     """
     job_id = str(uuid.uuid4())
-    _job_status[job_id] = {"status": "queued", "progress": 0}
+    await _set_job_status(job_id, {"status": "queued", "progress": 0})
 
     async def _run():
-        _job_status[job_id] = {"status": "running", "progress": 10}
+        await _set_job_status(job_id, {"status": "running", "progress": 10})
         try:
             result = await run_patient_journey(
                 patient_id=req.patient_id,
@@ -92,8 +116,9 @@ async def run_full_journey(req: JourneyRequest, background_tasks: BackgroundTask
                 special_needs=req.special_needs or "",
                 language=req.language,
                 voice_transcript=req.voice_transcript or "",
+                job_id=job_id,
             )
-            _job_status[job_id] = {
+            await _set_job_status(job_id, {
                 "status":           "completed",
                 "progress":         100,
                 "fast_pass_token":  result.get("fast_pass_token"),
@@ -101,10 +126,10 @@ async def run_full_journey(req: JourneyRequest, background_tasks: BackgroundTask
                 "transport_count":  len(result.get("transport_options") or []),
                 "accommodation_count": len(result.get("accommodation_options") or []),
                 "errors":           result.get("errors", []),
-            }
+            })
         except Exception as e:
             logger.error(f"Journey job {job_id} failed: {e}")
-            _job_status[job_id] = {"status": "failed", "error": str(e), "progress": 0}
+            await _set_job_status(job_id, {"status": "failed", "error": str(e), "progress": 0})
 
     background_tasks.add_task(_run)
     return {"job_id": job_id, "status": "queued", "message": "Journey pipeline started"}
@@ -113,14 +138,15 @@ async def run_full_journey(req: JourneyRequest, background_tasks: BackgroundTask
 @router.get("/journey/{job_id}/status")
 async def get_job_status(job_id: str):
     """Poll the status of a background journey job."""
-    if job_id not in _job_status:
-        # Try MongoDB checkpointer
-        cp  = MongoCheckpointer()
-        state = await cp.load(job_id)
-        if state:
-            return {"job_id": job_id, "status": state.get("status"), "from_checkpoint": True}
-        raise HTTPException(status_code=404, detail="Job not found")
-    return {"job_id": job_id, **_job_status[job_id]}
+    status_doc = await _get_job_status_doc(job_id)
+    if status_doc:
+        return {"job_id": job_id, **status_doc}
+
+    cp = MongoCheckpointer()
+    state = await cp.load(job_id)
+    if state:
+        return {"job_id": job_id, "status": state.get("status"), "from_checkpoint": True}
+    raise HTTPException(status_code=404, detail="Job not found")
 
 
 # ── Individual agent endpoints (called by Node API Gateway) ────────

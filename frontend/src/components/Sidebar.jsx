@@ -11,6 +11,7 @@ import {
   Menu,
   X,
   Plus,
+  ScanLine,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -35,6 +36,10 @@ export default function Sidebar() {
   const initials = user
     ? `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || 'U'
     : 'U';
+
+  const visibleNavItems = (user?.role === 'doctor' || user?.role === 'admin')
+    ? [...navItems, { path: '/scanner', label: 'Gate Scanner', icon: ScanLine }]
+    : navItems;
 
   return (
     <>
@@ -368,7 +373,7 @@ export default function Sidebar() {
         </Link>
 
         <nav className="nav-list" aria-label="Primary Navigation">
-          {navItems.map(({ path, label, icon: Icon }) => (
+          {visibleNavItems.map(({ path, label, icon: Icon }) => (
             <NavLink
               key={path}
               to={path}

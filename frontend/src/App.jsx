@@ -14,6 +14,7 @@ import './styles/globals.css';
 const Itineraries = React.lazy(() => import('./pages/Itineraries'));
 const AgentMonitor = React.lazy(() => import('./pages/AgentMonitor'));
 const Onboarding = React.lazy(() => import('./pages/Onboarding'));
+const Scanner = React.lazy(() => import('./pages/Scanner'));
 
 /* ── Protected route wrapper ───────────────────────────────────────── */
 function ProtectedLayout() {
@@ -125,6 +126,7 @@ export default function App() {
             <Route path="/hospital-entry" element={<HospitalEntry />} />
             <Route path="/itineraries" element={<Itineraries />} />
             <Route path="/agents" element={<AgentMonitor />} />
+            <Route path="/scanner" element={<Scanner />} />
           </Route>
 
           {/* 404 */}

@@ -4,21 +4,29 @@ const app      = require("../server");
 
 let authToken = "";
 let itineraryId = "";
+let testEmail = "";
 
 beforeAll(async () => {
   if (mongoose.connection.readyState === 0) {
     await mongoose.connect(process.env.MONGO_URI || "mongodb://localhost:27017/healthcare_test");
   }
   // Register + login to get token
-  const email = `itin-test-${Date.now()}@example.com`;
+  testEmail = `itin-test-${Date.now()}@example.com`;
   await request(app).post("/api/auth/register").send({
-    firstName: "Itin", lastName: "Test", email, password: "TestPass@123", role: "patient",
+    firstName: "Itin", lastName: "Test", email: testEmail, password: "TestPass@123",
   });
-  const login = await request(app).post("/api/auth/login").send({ email, password: "TestPass@123" });
+  const login = await request(app).post("/api/auth/login").send({ email: testEmail, password: "TestPass@123" });
   authToken = login.body.token;
 });
 
 afterAll(async () => {
+  const user = await mongoose.connection.db.collection("users").findOne({ email: testEmail });
+  if (user) {
+    await mongoose.connection.db.collection("itineraries").deleteMany({ userId: user._id });
+    await mongoose.connection.db.collection("fastpasses").deleteMany({ userId: user._id });
+    await mongoose.connection.db.collection("auditlogs").deleteMany({ userId: user._id });
+    await mongoose.connection.db.collection("users").deleteOne({ _id: user._id });
+  }
   await mongoose.connection.close();
 });
 

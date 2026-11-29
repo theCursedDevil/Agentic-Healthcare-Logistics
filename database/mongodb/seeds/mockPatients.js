@@ -34,49 +34,6 @@ async function seed() {
   ]);
   console.log('✓ Users seeded');
 
-  // ── Accommodations ──────────────────────────────────────────────
-  await db.collection('accommodations').deleteMany({});
-  await db.collection('accommodations').insertMany([
-    {
-      name: 'Sai Seva Ashram', type: 'Dharamshala',
-      nearby_hospitals: ['AIIMS Mumbai', 'KEM Hospital'],
-      address: 'Near AIIMS Mumbai main gate, Andheri East',
-      phone: '+91 22 2345 6789', price_per_night: 0,
-      rating: 4.2, verified: true, capacity_beds: 60, available_beds: 20,
-      amenities: ['Free meals', 'AC rooms', '24hr caretaker', 'Prayer hall'],
-      lat: 19.1135, lng: 72.8712,
-    },
-    {
-      name: 'Hospital Guest House', type: 'Guest House',
-      nearby_hospitals: ['AIIMS Mumbai'],
-      address: 'Inside AIIMS Mumbai campus, Andheri East',
-      phone: '+91 22 3456 7890', price_per_night: 350,
-      rating: 4.5, verified: true, capacity_beds: 30, available_beds: 8,
-      amenities: ['AC', 'Wi-Fi', '24hr reception', 'Attached bath'],
-      lat: 19.1138, lng: 72.8718,
-    },
-    {
-      name: 'Shanti Niwas Dharamshala', type: 'Dharamshala',
-      nearby_hospitals: ['AIIMS Mumbai', 'Nair Hospital'],
-      address: '200m south gate, Hospital Road, Parel',
-      phone: '+91 22 4567 8901', price_per_night: 150,
-      rating: 3.9, verified: true, capacity_beds: 80, available_beds: 35,
-      amenities: ['Meals available', 'Hot water', 'Safe lockers'],
-      lat: 19.0016, lng: 72.8409,
-    },
-    {
-      name: 'Seva Mandir Trust Shelter', type: 'NGO Shelter',
-      nearby_hospitals: ['KEM Hospital', 'Nair Hospital', 'Tata Memorial Hospital'],
-      address: 'Trust Road, Behind KEM Hospital, Parel',
-      phone: '+91 22 5678 9012', price_per_night: 0,
-      rating: 4.0, verified: true, capacity_beds: 120, available_beds: 50,
-      amenities: ['Free meals', 'Dormitory beds', 'Medical support'],
-      ngo_registered: true,
-      lat: 19.0012, lng: 72.8413,
-    },
-  ]);
-  console.log('✓ Accommodations seeded');
-
   // ── Hospitals ───────────────────────────────────────────────────
   await db.collection('hospitals').deleteMany({});
   await db.collection('hospitals').insertMany([
@@ -102,7 +59,6 @@ async function seed() {
   console.log('✓ Hospitals seeded');
 
   // ── Text indexes ────────────────────────────────────────────────
-  await db.collection('accommodations').createIndex({ nearby_hospitals: 'text', name: 'text' });
   await db.collection('hospitals').createIndex({ name: 'text', departments: 'text' });
   console.log('✓ Indexes created');
 

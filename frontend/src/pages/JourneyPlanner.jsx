@@ -15,8 +15,10 @@ import {
   Star,
   MapPin,
   Sparkles,
+  Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import OfflineBanner from '../components/OfflineBanner';
 import toast from 'react-hot-toast';
 
 const LANGUAGES = [
@@ -36,7 +38,7 @@ const STEPS = [
 const delay = (ms) => new Promise(r => setTimeout(r, ms));
 
 export default function JourneyPlanner() {
-  const { api } = useAuth();
+  const { api, user } = useAuth();
   const [step, setStep] = useState(1);
   const [lang, setLang] = useState('en-IN');
   const [listening, setListening] = useState(false);
@@ -48,8 +50,11 @@ export default function JourneyPlanner() {
     appointmentTime: '',
     patientsCount: 1,
     specialNeeds: '',
+    symptoms: '',
   });
   const [loading, setLoading] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
+  const [triageResult, setTriageResult] = useState(null);
   const [agentLog, setAgentLog] = useState([]);
   const [transportOptions, setTransportOptions] = useState([]);
   const [selectedTransport, setSelectedTransport] = useState(null);
@@ -120,20 +125,47 @@ export default function JourneyPlanner() {
     addLog('Coordinator', `Starting route search from ${form.fromVillage} to ${form.toHospital}.`);
 
     try {
-      await delay(450);
+      await delay(350);
+      if (form.symptoms || form.specialNeeds) {
+        addLog('Symptom Triage', 'Screening symptoms and recommended hospital department.');
+        const triageRes = await api.post('/agents/triage', {
+          patient_id: user?._id || 'anon',
+          patient_name: user?.firstName || 'Patient',
+          symptoms: form.symptoms,
+          special_needs: form.specialNeeds,
+          language: lang,
+        }).catch(() => {
+          setIsDemo(true);
+          return {
+            data: {
+              severity: 'moderate',
+              recommendedDepartment: 'General Medicine',
+              urgency: 'Within 48 hours',
+              notes: 'Preview triage recommendation.',
+            },
+          };
+        });
+        setTriageResult(triageRes.data?.triage || triageRes.data);
+      } else {
+        setTriageResult(null);
+      }
+
       addLog('Travel Assistant', 'Checking train and bus schedules.');
-      await delay(450);
+      await delay(350);
       addLog('Fare Guard', 'Comparing fares against standard government rates.');
 
-      const res = await api.post('/agents/transport', form).catch(() => ({
-        data: {
-          options: [
-            { id: 1, name: `${form.fromVillage} → ${form.toHospital} Express Train`, fare: 180, duration: '5h 30m', departure: '06:15 AM', type: 'train' },
-            { id: 2, name: `${form.fromVillage} → Mumbai MSRTC Bus`, fare: 220, duration: '6h 45m', departure: '07:00 AM', type: 'bus' },
-            { id: 3, name: 'Shared Auto + Train', fare: 260, duration: '4h 45m', departure: '05:45 AM', type: 'combo', scamWarning: 32 },
-          ],
-        },
-      }));
+      const res = await api.post('/agents/transport', form).catch(() => {
+        setIsDemo(true);
+        return {
+          data: {
+            options: [
+              { id: 1, name: `${form.fromVillage} → ${form.toHospital} Express Train`, fare: 180, duration: '5h 30m', departure: '06:15 AM', type: 'train' },
+              { id: 2, name: `${form.fromVillage} → Mumbai MSRTC Bus`, fare: 220, duration: '6h 45m', departure: '07:00 AM', type: 'bus' },
+              { id: 3, name: 'Shared Auto + Train', fare: 260, duration: '4h 45m', departure: '05:45 AM', type: 'combo', scamWarning: 32 },
+            ],
+          },
+        };
+      });
 
       addLog('Fare Guard', 'Route check finished. Highlighted any overpriced fares.');
       setTransportOptions(res.data.options);
@@ -156,15 +188,18 @@ export default function JourneyPlanner() {
 
     try {
       await delay(550);
-      const res = await api.post('/agents/accommodation', { hospital: form.toHospital }).catch(() => ({
-        data: {
-          options: [
-            { id: 1, name: 'Sai Seva Ashram', distance: '0.4 km', price: 0, type: 'Dharamshala', rating: 4.2, verified: true },
-            { id: 2, name: 'Hospital Guest House', distance: '0.1 km', price: 350, type: 'Guest House', rating: 4.5, verified: true },
-            { id: 3, name: 'Shanti Niwas', distance: '0.8 km', price: 200, type: 'Dharamshala', rating: 3.9, verified: true },
-          ],
-        },
-      }));
+      const res = await api.post('/agents/accommodation', { hospital: form.toHospital }).catch(() => {
+        setIsDemo(true);
+        return {
+          data: {
+            options: [
+              { id: 1, name: 'Sai Seva Ashram', distance: '0.4 km', price: 0, type: 'Dharamshala', rating: 4.2, verified: true },
+              { id: 2, name: 'Hospital Guest House', distance: '0.1 km', price: 350, type: 'Guest House', rating: 4.5, verified: true },
+              { id: 3, name: 'Shanti Niwas', distance: '0.8 km', price: 200, type: 'Dharamshala', rating: 3.9, verified: true },
+            ],
+          },
+        };
+      });
 
       addLog('Stay Finder', `Found ${res.data.options?.length || 0} verified stays nearby.`);
       setAccommodations(res.data.options);
@@ -191,20 +226,24 @@ export default function JourneyPlanner() {
       const totalCost = (Number(selectedTransport.fare) || 0) + stayPrice;
       const res = await api.post('/itineraries', {
         ...form,
+        department: triageResult?.recommendedDepartment || triageResult?.recommended_department,
         transportId: selectedTransport.id,
         accommodationId: selectedAccom.id,
         transport: selectedTransport,
         accommodation: selectedAccom,
         totalCost,
-      }).catch(() => ({
-        data: {
-          itinerary: {
-            id: 'ITN-' + Date.now(),
-            status: 'active',
-            qrToken: 'QR-' + Math.random().toString(36).slice(2, 14).toUpperCase(),
+      }).catch(() => {
+        setIsDemo(true);
+        return {
+          data: {
+            itinerary: {
+              id: 'ITN-' + Date.now(),
+              status: 'active',
+              qrToken: 'QR-' + Math.random().toString(36).slice(2, 14).toUpperCase(),
+            },
           },
-        },
-      }));
+        };
+      });
 
       addLog('Complete', 'Journey saved and Fast Pass is ready.');
       const created = res.data.itinerary;
@@ -299,6 +338,8 @@ export default function JourneyPlanner() {
             </p>
           </div>
         </div>
+
+        {isDemo && <OfflineBanner />}
 
         {/* Clean Stepper */}
         <div className="stepper" aria-label="Journey steps">
@@ -460,6 +501,17 @@ export default function JourneyPlanner() {
                       onChange={e => setForm(p => ({ ...p, specialNeeds: e.target.value }))}
                     />
                   </div>
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <label className="field-label" htmlFor="symptoms">Symptoms / Reason for visit (optional)</label>
+                    <input
+                      id="symptoms"
+                      className="field-input"
+                      type="text"
+                      placeholder="e.g., Persistent chest pain or routine follow-up"
+                      value={form.symptoms}
+                      onChange={e => setForm(p => ({ ...p, symptoms: e.target.value }))}
+                    />
+                  </div>
                 </div>
 
                 <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
@@ -473,6 +525,34 @@ export default function JourneyPlanner() {
             {/* STEP 2 */}
             {step === 2 && (
               <div>
+                {triageResult && (
+                  <div style={{
+                    padding: '0.85rem 1rem',
+                    marginBottom: '1.25rem',
+                    background: 'var(--blue-glow)',
+                    border: '1px solid var(--blue-border)',
+                    borderRadius: 'var(--radius)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    flexWrap: 'wrap',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <Stethoscope size={17} color="var(--blue)" />
+                      <div style={{ fontSize: '0.84rem', color: 'var(--text-primary)' }}>
+                        <strong>Triage:</strong> {triageResult.recommendedDepartment || triageResult.recommended_department} · {triageResult.urgency}
+                      </div>
+                    </div>
+                    <span style={{
+                      padding: '0.18rem 0.55rem', borderRadius: 999,
+                      background: '#FFFFFF', color: 'var(--blue)',
+                      fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase',
+                    }}>
+                      {triageResult.severity}
+                    </span>
+                  </div>
+                )}
                 <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.25rem' }}>
                   Choose your transport
                 </h2>
@@ -612,6 +692,29 @@ export default function JourneyPlanner() {
                     );
                   })}
                 </div>
+
+                {selectedAccom && selectedTransport && (
+                  <div style={{
+                    marginTop: '1.25rem',
+                    padding: '0.9rem 1.05rem',
+                    background: 'var(--bg-primary)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.5rem',
+                    fontSize: '0.86rem',
+                  }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      Estimated Trip Total ({selectedTransport.name} + {selectedAccom.name})
+                    </span>
+                    <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', color: 'var(--teal-hover)' }}>
+                      ₹{(Number(selectedTransport.fare) || 0) + Number(selectedAccom.price ?? selectedAccom.price_per_night ?? 0)}
+                    </strong>
+                  </div>
+                )}
 
                 <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
                   <button type="button" className="btn btn-secondary" onClick={() => setStep(2)}>

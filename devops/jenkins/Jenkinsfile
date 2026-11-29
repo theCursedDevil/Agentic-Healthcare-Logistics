@@ -18,7 +18,7 @@ pipeline {
                     steps { dir('api-gateway') { sh 'npm ci && npm test -- --passWithNoTests' } }
                 }
                 stage('AI Service Tests') {
-                    steps { dir('ai-service') { sh 'pip install -r requirements.txt && python -m pytest tests/ -v || true' } }
+                    steps { dir('ai-service') { sh 'pip install -r requirements.txt pytest pytest-asyncio && python -m pytest tests/ -v' } }
                 }
             }
         }

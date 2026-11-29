@@ -71,7 +71,8 @@ MERGE (dadar)-[:NEAR_HOSPITAL {distance_km:0.5, walk_min:8}]->(kem)
 MERGE (dadar)-[:NEAR_HOSPITAL {distance_km:1.2, walk_min:18}]->(tata)
 MERGE (ltt)-[:NEAR_HOSPITAL   {distance_km:2.0, auto_min:10}]->(aiims)
 MERGE (cst)-[:NEAR_HOSPITAL   {distance_km:3.0, auto_min:15}]->(nair)
-MERGE (pune)-[:NEAR_HOSPITAL  {distance_km:1.5, auto_min:8}]->(sass);
+MERGE (pune)-[:NEAR_HOSPITAL  {distance_km:1.5, auto_min:8}]->(sass)
+MERGE (ngp)-[:NEAR_HOSPITAL   {distance_km:2.5, auto_min:12}]->(ngph);
 
 // ── Accommodations near hospitals ─────────────────────────────────
 MERGE (sai:Accommodation    {name:'Sai Seva Ashram',       type:'Dharamshala', price:0,   beds:60})

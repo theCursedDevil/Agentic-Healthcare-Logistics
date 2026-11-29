@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, MapPin, Train, Home, ArrowRight } from 'lucide-react';
+import { Plus, Search, MapPin, Train, Home, ArrowRight, Check, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import OfflineBanner from '../components/OfflineBanner';
+import toast from 'react-hot-toast';
 
 const STATUS_STYLE = {
   active:    { label: 'Active',    color: 'var(--teal-hover)', bg: 'var(--teal-glow)',   border: 'var(--teal-border)' },
@@ -14,19 +16,39 @@ export default function Itineraries() {
   const { api } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
 
   useEffect(() => {
     api.get('/itineraries')
       .then(r => setItems(r.data.itineraries ?? []))
-      .catch(() => setItems([
-        { _id: '1', hospitalName: 'AIIMS Mumbai', fromVillage: 'Malegaon', appointmentDate: '2026-05-20', status: 'active', transport: 'Train', accommodation: 'Sai Seva Ashram', doctor: 'Dr. Priya Sharma', department: 'Cardiology', totalCost: 180 },
-        { _id: '2', hospitalName: 'KEM Hospital', fromVillage: 'Dhule', appointmentDate: '2026-04-15', status: 'completed', transport: 'Bus', accommodation: 'Hospital Guest House', doctor: 'Dr. Rahul Mehta', department: 'Orthopedics', totalCost: 570 },
-        { _id: '3', hospitalName: 'Nair Hospital', fromVillage: 'Nandurbar', appointmentDate: '2026-06-05', status: 'pending', transport: 'Train', accommodation: 'Shanti Niwas', doctor: 'Dr. Sunita Patil', department: 'Oncology', totalCost: 380 },
-      ]))
+      .catch(() => {
+        setIsDemo(true);
+        setItems([
+          { _id: '1', hospitalName: 'AIIMS Mumbai', fromVillage: 'Malegaon', appointmentDate: '2026-05-20', status: 'active', transport: 'Train', accommodation: 'Sai Seva Ashram', doctor: 'Dr. Priya Sharma', department: 'Cardiology', totalCost: 180 },
+          { _id: '2', hospitalName: 'KEM Hospital', fromVillage: 'Dhule', appointmentDate: '2026-04-15', status: 'completed', transport: 'Bus', accommodation: 'Hospital Guest House', doctor: 'Dr. Rahul Mehta', department: 'Orthopedics', totalCost: 570 },
+          { _id: '3', hospitalName: 'Nair Hospital', fromVillage: 'Nandurbar', appointmentDate: '2026-06-05', status: 'pending', transport: 'Train', accommodation: 'Shanti Niwas', doctor: 'Dr. Sunita Patil', department: 'Oncology', totalCost: 380 },
+        ]);
+      })
       .finally(() => setLoading(false));
   }, [api]);
+
+  const handleStatusChange = async (id, nextStatus) => {
+    setUpdatingId(id);
+    try {
+      if (!isDemo) {
+        await api.patch(`/itineraries/${id}/status`, { status: nextStatus });
+      }
+      setItems(prev => prev.map(item => (item._id === id ? { ...item, status: nextStatus } : item)));
+      toast.success(`Trip marked as ${nextStatus}.`);
+    } catch {
+      toast.error('Failed to update itinerary status.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const filtered = items.filter(i => {
     const matchesStatus = filter === 'all' || i.status === filter;
@@ -59,6 +81,8 @@ export default function Itineraries() {
             <Plus size={17} /> New Journey
           </Link>
         </div>
+
+        {isDemo && <OfflineBanner />}
 
         {/* Filter + Search bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
@@ -112,6 +136,9 @@ export default function Itineraries() {
           <div className="itin-grid">
             {filtered.map(it => {
               const st = STATUS_STYLE[it.status] || STATUS_STYLE.pending;
+              const transportLabel = typeof it.transport === 'object' ? it.transport?.name : it.transport;
+              const stayLabel = typeof it.accommodation === 'object' ? it.accommodation?.name : it.accommodation;
+              const canManage = it.status === 'active' || it.status === 'pending';
               return (
                 <div key={it._id} className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -132,7 +159,7 @@ export default function Itineraries() {
                       {it.hospitalName}
                     </h3>
                     <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                      {it.department} · {it.doctor}
+                      {[it.department, it.doctor].filter(Boolean).join(' · ') || 'General Appointment'}
                     </div>
                   </div>
 
@@ -144,14 +171,14 @@ export default function Itineraries() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                       <MapPin size={14} color="var(--text-muted)" /> {it.fromVillage}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Train size={14} color="var(--text-muted)" /> {it.transport}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <Train size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} /> {transportLabel || '—'}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', gridColumn: 'span 1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <Home size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} /> {it.accommodation}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <Home size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} /> {stayLabel || '—'}
                     </div>
                     <div style={{ fontWeight: 700, color: 'var(--teal-hover)', textAlign: 'right' }}>
-                      ₹{it.totalCost}
+                      ₹{it.totalCost ?? 0}
                     </div>
                   </div>
 
@@ -159,6 +186,29 @@ export default function Itineraries() {
                     <Link to="/hospital-entry" className="btn btn-secondary" style={{ width: '100%', padding: '0.55rem' }}>
                       View Fast Pass <ArrowRight size={15} />
                     </Link>
+                  )}
+
+                  {canManage && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={updatingId === it._id}
+                        onClick={() => handleStatusChange(it._id, 'completed')}
+                        style={{ padding: '0.45rem', fontSize: '0.8rem', color: 'var(--teal-hover)' }}
+                      >
+                        <Check size={14} /> Complete
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={updatingId === it._id}
+                        onClick={() => handleStatusChange(it._id, 'cancelled')}
+                        style={{ padding: '0.45rem', fontSize: '0.8rem', color: 'var(--red)' }}
+                      >
+                        <X size={14} /> Cancel
+                      </button>
+                    </div>
                   )}
                 </div>
               );

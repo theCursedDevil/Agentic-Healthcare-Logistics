@@ -2,17 +2,15 @@
 Travel Agent — finds cheapest/fastest transport options.
 Queries Indian Railways mock API + Neo4j Village-Station graph.
 """
-import httpx
 from app.graph.state_schema import PatientJourneyState, TransportOption
 from app.tools.maps_tool import get_distance_km
+from app.tools.neo4j_tool import get_route_via_graph
 from app.tools.train_api_tool import search_trains
+from app.agents.scam_detector_agent import _standard_fare, SCAM_THRESHOLD
 from config import get_settings
 from loguru import logger
 
 settings = get_settings()
-
-# Standard fare rates per km (INR) — used by scam detector baseline
-FARE_PER_KM = {"train": 0.55, "bus": 0.75, "auto": 2.5, "cab": 12.0}
 
 
 async def travel_node(state: PatientJourneyState) -> PatientJourneyState:
@@ -33,12 +31,14 @@ async def travel_node(state: PatientJourneyState) -> PatientJourneyState:
 
 
 async def _find_transport(state: PatientJourneyState) -> list[TransportOption]:
-    from_v  = state["from_village"]
-    to_h    = state["to_hospital"]
-    date    = state["appointment_date"]
+    from_v = state["from_village"]
+    to_h   = state["to_hospital"]
+    date   = state["appointment_date"]
 
-    # Estimate distance
-    dist_km = await get_distance_km(from_v, to_h)
+    # Try Neo4j spatial graph first, fall back to Maps distance table
+    graph_route = await get_route_via_graph(from_v, to_h)
+    graph_km = graph_route.get("total_km") if graph_route.get("source") == "neo4j" else None
+    dist_km = float(graph_km) if graph_km and graph_km > 0 else await get_distance_km(from_v, to_h)
 
     # Fetch trains
     trains = await search_trains(from_v, to_h, date)
@@ -46,7 +46,7 @@ async def _find_transport(state: PatientJourneyState) -> list[TransportOption]:
     options: list[TransportOption] = []
 
     for i, t in enumerate(trains[:2]):
-        std_fare = round(dist_km * FARE_PER_KM["train"])
+        std_fare = _standard_fare("train", dist_km)
         actual   = t.get("fare", std_fare)
         options.append(TransportOption(
             id=i + 1,
@@ -62,8 +62,8 @@ async def _find_transport(state: PatientJourneyState) -> list[TransportOption]:
             scam_warning=_scam_pct(actual, std_fare),
         ))
 
-    # Add MSRTC bus option
-    bus_std  = round(dist_km * FARE_PER_KM["bus"])
+    # Add MSRTC bus option using unified reference rate
+    bus_std = _standard_fare("bus", dist_km)
     options.append(TransportOption(
         id=len(options) + 1,
         name=f"MSRTC Bus — {from_v} to {to_h}",
@@ -85,7 +85,7 @@ def _scam_pct(actual: float, standard: float) -> float | None:
     if standard <= 0:
         return None
     pct = ((actual - standard) / standard) * 100
-    return round(pct, 1) if pct > 20 else None
+    return round(pct, 1) if pct > SCAM_THRESHOLD else None
 
 
 def _fallback_options(state: PatientJourneyState) -> list[TransportOption]:

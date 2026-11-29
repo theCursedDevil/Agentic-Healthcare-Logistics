@@ -70,12 +70,15 @@ Travelling from: {state['from_village']} to {state['to_hospital']}
 Reported symptoms / needs: {special_needs or transcript or 'Not specified'}
 Number of patients: {state['patients_count']}
 """
-        import json
         response = await llm.ainvoke([
             SystemMessage(content=TRIAGE_SYSTEM),
             HumanMessage(content=prompt),
         ])
-        data = json.loads(response.content.strip())
+        import json
+        raw = response.content.strip()
+        if raw.startswith("```"):
+            raw = raw.strip("`").removeprefix("json").strip()
+        data = json.loads(raw)
         return TriageResult(
             severity=data.get("severity", "moderate"),
             recommended_department=data.get("recommended_department", "General Medicine"),

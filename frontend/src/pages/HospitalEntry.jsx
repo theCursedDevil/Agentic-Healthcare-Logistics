@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { QrCode, ShieldCheck, Clock, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import OfflineBanner from '../components/OfflineBanner';
 
 function QRDisplay({ value, size = 210 }) {
   try {
@@ -46,6 +47,7 @@ export default function HospitalEntry() {
   const [passes, setPasses] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
   const [timeLeft, setTimeLeft] = useState({});
 
   useEffect(() => {
@@ -56,6 +58,7 @@ export default function HospitalEntry() {
         setPasses(list);
         if (list.length) setSelected(list[0]);
       } catch {
+        setIsDemo(true);
         const demo = [{
           _id: 'fp-demo-001',
           token: 'QR-DEMO-' + Math.random().toString(36).slice(2, 14).toUpperCase(),
@@ -164,6 +167,8 @@ export default function HospitalEntry() {
             </p>
           </div>
         </div>
+
+        {isDemo && <OfflineBanner />}
 
         <div className="entry-layout">
           {/* Left: Pass Selector */}

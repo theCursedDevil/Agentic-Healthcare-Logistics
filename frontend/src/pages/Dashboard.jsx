@@ -10,9 +10,11 @@ import {
   Plus,
   Sparkles,
   ShieldCheck,
+  ScanLine,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAgentStatus } from '../context/AgentStatusContext';
+import OfflineBanner from '../components/OfflineBanner';
 
 const STATUS_STYLE = {
   active:    { label: 'Active',    color: 'var(--teal-hover)', bg: 'var(--teal-glow)',   border: 'var(--teal-border)' },
@@ -56,6 +58,7 @@ export default function Dashboard() {
   const [stats, setStats] = useState({ itineraries: 0, fastPasses: 0, journeysCompleted: 0 });
   const [recentItineraries, setRecentItineraries] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -67,6 +70,7 @@ export default function Dashboard() {
         setStats(statsRes.data);
         setRecentItineraries(itinRes.data.itineraries ?? []);
       } catch {
+        setIsDemo(true);
         setStats({ itineraries: 3, fastPasses: 2, journeysCompleted: 1 });
         setRecentItineraries([
           { _id: '1', hospitalName: 'AIIMS Mumbai', date: '2026-05-14', status: 'active', transport: 'Train' },
@@ -132,10 +136,19 @@ export default function Dashboard() {
               Track your upcoming hospital trips, stays, and digital entry passes.
             </p>
           </div>
-          <Link to="/journey" className="btn btn-primary">
-            <Plus size={17} /> Plan New Journey
-          </Link>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {(user?.role === 'doctor' || user?.role === 'admin') && (
+              <Link to="/scanner" className="btn btn-secondary">
+                <ScanLine size={17} /> Gate Scanner
+              </Link>
+            )}
+            <Link to="/journey" className="btn btn-primary">
+              <Plus size={17} /> Plan New Journey
+            </Link>
+          </div>
         </div>
+
+        {isDemo && <OfflineBanner />}
 
         {/* Stat Cards */}
         <div className="dash-stats">
@@ -226,7 +239,7 @@ export default function Dashboard() {
                             {it.hospitalName}
                           </div>
                           <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                            {it.transport} · {new Date(it.date || it.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                            {typeof it.transport === 'object' ? it.transport?.name : it.transport} · {new Date(it.date || it.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                           </div>
                         </div>
                       </div>
