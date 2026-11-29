@@ -216,7 +216,10 @@ export default function Dashboard() {
                   </div>
                 ) : recentItineraries.map(it => {
                   const st = STATUS_STYLE[it.status] || STATUS_STYLE.pending;
-                  const TransportIcon = it.transport?.toLowerCase() === 'bus' ? Bus : Train;
+                  const transportType = typeof it.transport === 'object'
+                    ? (it.transport?.type || it.transport?.name || '')
+                    : (it.transport || '');
+                  const TransportIcon = transportType.toLowerCase().includes('bus') ? Bus : Train;
                   return (
                     <div key={it._id} style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem',
