@@ -107,23 +107,28 @@ def parse_voice_for_hospital(transcript: str) -> dict:
     text = transcript.lower()
     result = {}
 
-    # Hospital detection
-    hospital_keywords = {
-        "aiims":      "AIIMS Mumbai",
-        "kem":        "KEM Hospital",
-        "nair":       "Nair Hospital",
-        "tata":       "Tata Memorial Hospital",
-        "wadia":      "Wadia Hospital",
-        "hinduja":    "Hinduja Hospital",
-        "lilavati":   "Lilavati Hospital",
-        "nanavati":   "Nanavati Hospital",
-        "sasson":     "Sassoon Hospital Pune",
-        "byramjee":   "Byramjee Jeejeebhoy Hospital",
-    }
-    for kw, name in hospital_keywords.items():
-        if kw in text:
-            result["to_hospital"] = name
-            break
+    # Hospital detection (specific multi-word names first)
+    if "aiims" in text and "delhi" in text:
+        result["to_hospital"] = "AIIMS Delhi"
+    else:
+        hospital_keywords = {
+            "aiims":      "AIIMS Mumbai",
+            "kem":        "KEM Hospital",
+            "nair":       "Nair Hospital",
+            "tata":       "Tata Memorial Hospital",
+            "wadia":      "Wadia Hospital",
+            "hinduja":    "Hinduja Hospital",
+            "lilavati":   "Lilavati Hospital",
+            "nanavati":   "Nanavati Hospital",
+            "sassoon":    "Sassoon Hospital Pune",
+            "sasson":     "Sassoon Hospital Pune",
+            "gmch":       "GMCH Nagpur",
+            "byramjee":   "Byramjee Jeejeebhoy Hospital",
+        }
+        for kw, name in hospital_keywords.items():
+            if kw in text:
+                result["to_hospital"] = name
+                break
 
     # Date detection (simple)
     months = ["january","february","march","april","may","june",

@@ -44,8 +44,8 @@ export default function JourneyPlanner() {
   const [form, setForm] = useState({
     fromVillage: '',
     toHospital: '',
-    appointmentDate: '',
-    appointmentTime: '',
+    appointmentDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    appointmentTime: '10:00',
     patientsCount: 1,
     specialNeeds: '',
     symptoms: '',
@@ -110,10 +110,46 @@ export default function JourneyPlanner() {
 
   const parseVoiceInput = useCallback((text) => {
     const lowerText = text.toLowerCase();
-    if (lowerText.includes('aiims')) setForm(p => ({ ...p, toHospital: 'AIIMS Mumbai' }));
-    else if (lowerText.includes('kem')) setForm(p => ({ ...p, toHospital: 'KEM Hospital' }));
-    else if (lowerText.includes('tata')) setForm(p => ({ ...p, toHospital: 'Tata Memorial Hospital' }));
-    toast.success('Voice captured! Review your trip details below.');
+    const updates = {};
+
+    if (lowerText.includes('aiims delhi') || (lowerText.includes('aiims') && lowerText.includes('delhi'))) {
+      updates.toHospital = 'AIIMS Delhi';
+    } else if (lowerText.includes('aiims')) {
+      updates.toHospital = 'AIIMS Mumbai';
+    } else if (lowerText.includes('kem')) {
+      updates.toHospital = 'KEM Hospital';
+    } else if (lowerText.includes('tata')) {
+      updates.toHospital = 'Tata Memorial Hospital';
+    } else if (lowerText.includes('nair')) {
+      updates.toHospital = 'Nair Hospital';
+    } else if (lowerText.includes('sassoon') || lowerText.includes('sasson')) {
+      updates.toHospital = 'Sassoon Hospital Pune';
+    } else if (lowerText.includes('gmch') || lowerText.includes('nagpur')) {
+      updates.toHospital = 'GMCH Nagpur';
+    }
+
+    const fromMatch = text.match(/\bfrom\s+([A-Za-z\s]{2,35}?)(?:\s+to\b|\s+for\b|\s+on\b|[,.]|$)/i);
+    if (fromMatch?.[1]) {
+      updates.fromVillage = fromMatch[1].trim();
+    }
+
+    if (lowerText.includes('today')) {
+      updates.appointmentDate = new Date().toISOString().slice(0, 10);
+    } else if (lowerText.includes('tomorrow')) {
+      updates.appointmentDate = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    }
+
+    if (Object.keys(updates).length > 0) {
+      setForm(p => ({ ...p, ...updates }));
+    }
+
+    if (updates.toHospital && !updates.fromVillage) {
+      toast.success(`Captured ${updates.toHospital}. Set your starting town (or Use GPS) and click Find Routes to get your Fast Pass.`);
+    } else if (Object.keys(updates).length > 0) {
+      toast.success('Voice captured! Click Find Routes to continue to your Fast Pass.');
+    } else {
+      toast.success('Voice captured! Review your trip details below and click Find Routes.');
+    }
   }, []);
 
   const { listening, transcript, startListening, stopListening } = useVoice({

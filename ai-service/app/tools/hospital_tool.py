@@ -11,6 +11,23 @@ settings = get_settings()
 
 # Curated hospital database for Maharashtra
 HOSPITAL_DATABASE = {
+    "aiims delhi": {
+        "official_name":   "All India Institute of Medical Sciences, New Delhi",
+        "address":         "Sri Aurobindo Marg, Ansari Nagar, New Delhi - 110029",
+        "phone":           "+91 11 2658 8500",
+        "emergency":       "+91 11 2658 8700",
+        "opd_timings":     "Mon–Sat 08:00 AM – 01:00 PM",
+        "departments":     ["Cardiology", "Oncology", "Orthopedics", "Neurology",
+                            "General Surgery", "Pediatrics", "Gynecology", "ENT",
+                            "Ophthalmology", "Dermatology", "General Medicine"],
+        "nearest_station": "New Delhi",
+        "nearest_bus":     "AIIMS Gate / Safdarjung",
+        "has_dharamshala": True,
+        "beds":            2478,
+        "type":            "Government / AIIMS",
+        "lat":             28.5672,
+        "lng":             77.2100,
+    },
     "aiims mumbai": {
         "official_name":   "All India Institute of Medical Sciences, Mumbai",
         "address":         "Opp. Marol Depot, Andheri East, Mumbai - 400093",

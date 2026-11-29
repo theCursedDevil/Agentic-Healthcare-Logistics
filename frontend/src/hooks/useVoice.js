@@ -13,6 +13,8 @@ export function useVoice({ language = "en-IN", onResult } = {}) {
   const recogRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
+  const latestTranscriptRef = useRef("");
+  const deliveredRef = useRef(false);
 
   const startMediaFallback = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === "undefined") {
@@ -79,15 +81,20 @@ export function useVoice({ language = "en-IN", onResult } = {}) {
     recognition.lang         = language;
     recognition.continuous   = false;
     recognition.interimResults = true;
+    latestTranscriptRef.current = "";
+    deliveredRef.current = false;
 
     recognition.onstart = () => { setListening(true); setError(null); };
 
     recognition.onresult = (e) => {
       const text = Array.from(e.results)
         .map((r) => r[0].transcript)
-        .join("");
+        .join("")
+        .trim();
+      latestTranscriptRef.current = text;
       setTranscript(text);
-      if (e.results[e.results.length - 1].isFinal) {
+      if (e.results[e.results.length - 1]?.isFinal && text) {
+        deliveredRef.current = true;
         onResult?.(text);
       }
     };
@@ -98,10 +105,20 @@ export function useVoice({ language = "en-IN", onResult } = {}) {
       if (e.error !== "no-speech") toast.error(`Voice error: ${e.error}`);
     };
 
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      if (!deliveredRef.current && latestTranscriptRef.current) {
+        deliveredRef.current = true;
+        onResult?.(latestTranscriptRef.current);
+      }
+    };
 
     recogRef.current = recognition;
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      startMediaFallback();
+    }
   }, [language, onResult, startMediaFallback]);
 
   const stopListening = useCallback(() => {
