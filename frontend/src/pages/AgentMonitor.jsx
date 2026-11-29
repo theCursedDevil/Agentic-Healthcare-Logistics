@@ -1,13 +1,14 @@
 import React from 'react';
-import { Stethoscope, Train, Home, ShieldAlert, KeyRound } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Stethoscope, Train, Home, ShieldAlert, KeyRound, ArrowRight } from 'lucide-react';
 import { useAgentStatus } from '../context/AgentStatusContext';
 
 const AGENT_INFO = [
-  { key: 'triage',        label: 'Symptom Triage',     icon: Stethoscope, color: 'var(--red)',    bg: 'var(--red-glow)',    desc: 'Reviews symptoms and recommends the right hospital department.' },
-  { key: 'travel',        label: 'Route Finder',       icon: Train,       color: 'var(--amber)',  bg: 'var(--amber-glow)',  desc: 'Finds train and bus connections from your village to the hospital.' },
-  { key: 'accommodation', label: 'Stay Finder',        icon: Home,        color: 'var(--purple)', bg: 'var(--purple-glow)', desc: 'Locates free charitable Dharamshalas and verified guest houses.' },
-  { key: 'scam_detector', label: 'Fare Protection',    icon: ShieldAlert, color: 'var(--teal)',   bg: 'var(--teal-glow)',   desc: 'Flags overpriced transport quotes above standard public rates.' },
-  { key: 'security',      label: 'Fast Pass Security', icon: KeyRound,    color: 'var(--blue)',   bg: 'var(--blue-glow)',   desc: 'Verifies identity and generates your single-use RSA QR token.' },
+  { key: 'triage',        label: 'Symptom Triage',     icon: Stethoscope, color: 'var(--red)',    bg: 'var(--red-glow)',    to: '/journey',        cta: 'Screen symptoms',      desc: 'Reviews symptoms and recommends the right hospital department.' },
+  { key: 'travel',        label: 'Route Finder',       icon: Train,       color: 'var(--amber)',  bg: 'var(--amber-glow)',  to: '/journey',        cta: 'Find routes & map',    desc: 'Finds train and bus connections from your village to the hospital.' },
+  { key: 'accommodation', label: 'Stay Finder',        icon: Home,        color: 'var(--purple)', bg: 'var(--purple-glow)', to: '/journey',        cta: 'Browse verified stays', desc: 'Locates free charitable Dharamshalas and verified guest houses.' },
+  { key: 'scam_detector', label: 'Fare Protection',    icon: ShieldAlert, color: 'var(--teal)',   bg: 'var(--teal-glow)',   to: '/journey',        cta: 'Check fair fares',     desc: 'Flags overpriced transport quotes above standard public rates.' },
+  { key: 'security',      label: 'Fast Pass Security', icon: KeyRound,    color: 'var(--blue)',   bg: 'var(--blue-glow)',   to: '/hospital-entry', cta: 'View Fast Pass QR',    desc: 'Verifies identity and generates your single-use RSA QR token.' },
 ];
 
 const STATUS_STYLE = {
@@ -43,34 +44,58 @@ export default function AgentMonitor() {
         </div>
 
         <div className="agents-grid">
-          {AGENT_INFO.map(({ key, label, icon: Icon, color, bg, desc }) => {
+          {AGENT_INFO.map(({ key, label, icon: Icon, color, bg, to, cta, desc }) => {
             const status = agentStatus[key] ?? 'idle';
             const st = STATUS_STYLE[status] || STATUS_STYLE.idle;
             return (
-              <div key={key} className="card" style={{ padding: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-                  <div style={{
-                    width: 38, height: 38, borderRadius: 10,
-                    background: bg, color,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Icon size={19} />
+              <Link
+                key={key}
+                to={to}
+                className="card-interactive"
+                style={{
+                  padding: '1.25rem',
+                  textDecoration: 'none',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                    <div style={{
+                      width: 38, height: 38, borderRadius: 10,
+                      background: bg, color,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      <Icon size={19} />
+                    </div>
+                    <span style={{
+                      padding: '0.22rem 0.65rem', borderRadius: 999,
+                      fontSize: '0.73rem', fontWeight: 600,
+                      background: st.bg, color: st.color,
+                    }}>
+                      {st.label}
+                    </span>
                   </div>
-                  <span style={{
-                    padding: '0.22rem 0.65rem', borderRadius: 999,
-                    fontSize: '0.73rem', fontWeight: 600,
-                    background: st.bg, color: st.color,
-                  }}>
-                    {st.label}
-                  </span>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    {label}
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    {desc}
+                  </div>
                 </div>
-                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-                  {label}
+                <div style={{
+                  marginTop: '0.9rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: 'var(--teal-hover)',
+                }}>
+                  {cta} <ArrowRight size={14} />
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  {desc}
-                </div>
-              </div>
+              </Link>
             );
           })}
         </div>
