@@ -5,18 +5,18 @@
 const mongoose = require("mongoose");
 
 const auditSchema = new mongoose.Schema({
-  userId:     { type: mongoose.Schema.Types.Mixed },
-  action:     { type: String, required: true },
-  resource:   { type: String },
+  userId: { type: mongoose.Schema.Types.Mixed },
+  action: { type: String, required: true },
+  resource: { type: String },
   resourceId: { type: String },
-  ipAddress:  { type: String },
-  userAgent:  { type: String },
-  metadata:   { type: mongoose.Schema.Types.Mixed },
-  severity:   { type: String, enum: ["info", "warn", "error"], default: "info" },
+  ipAddress: { type: String },
+  userAgent: { type: String },
+  metadata: { type: mongoose.Schema.Types.Mixed },
+  severity: { type: String, enum: ["info", "warn", "error"], default: "info" },
 }, { timestamps: true });
 
 // Block updates — audit log is write-once
-auditSchema.pre(["updateOne", "findOneAndUpdate", "updateMany"], function() {
+auditSchema.pre(["updateOne", "findOneAndUpdate", "updateMany"], function () {
   throw new Error("AuditLog is immutable — updates are not allowed");
 });
 
@@ -31,3 +31,4 @@ async function log({ userId, action, resource, resourceId, ipAddress, userAgent,
 }
 
 module.exports = { log, AuditLog };
+

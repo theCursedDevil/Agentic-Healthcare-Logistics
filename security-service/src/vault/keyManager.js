@@ -76,3 +76,4 @@ function getPublicKeyPem() {
 }
 
 module.exports = { loadKeys, signPayload, verifySignature, getPublicKeyPem, canonicalStringify };
+

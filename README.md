@@ -168,7 +168,7 @@ cd Agentic-Healthcare-Logistics
 
 # Copy and fill environment variables
 cp .env.example .env
-# Edit .env — set JWT_SECRET and OPENAI_API_KEY at minimum
+# Edit .env — set JWT_SECRET and GROQ_API_KEY (or Ollama) at minimum
 
 # Start all 6 services
 make prod
@@ -204,7 +204,7 @@ npm run dev
 
 # Terminal 3 — AI Service
 cd ai-service && cp .env.example .env
-# fill in OPENAI_API_KEY (optional — agents have rule-based fallbacks)
+# fill in GROQ_API_KEY or run local Ollama (optional — agents have rule-based fallbacks)
 python main.py
 
 # Terminal 4 — Security Service

@@ -1,15 +1,16 @@
 pipeline {
     agent any
     environment {
-        DOCKER_REGISTRY = 'ghcr.io/your-org/healthcare'
+        DOCKER_REGISTRY = 'ghcr.io/thecurseddevil/agentic-healthcare-logistics'
         GIT_COMMIT_SHORT = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
     }
     stages {
         stage('Build') {
             parallel {
-                stage('Frontend')    { steps { sh 'docker build -t ${DOCKER_REGISTRY}/frontend:${GIT_COMMIT_SHORT}    ./frontend' } }
-                stage('API Gateway') { steps { sh 'docker build -t ${DOCKER_REGISTRY}/api-gateway:${GIT_COMMIT_SHORT} ./api-gateway' } }
-                stage('AI Service')  { steps { sh 'docker build -t ${DOCKER_REGISTRY}/ai-service:${GIT_COMMIT_SHORT}  ./ai-service' } }
+                stage('Frontend')         { steps { sh 'docker build -t ${DOCKER_REGISTRY}/frontend:${GIT_COMMIT_SHORT}         ./frontend' } }
+                stage('API Gateway')      { steps { sh 'docker build -t ${DOCKER_REGISTRY}/api-gateway:${GIT_COMMIT_SHORT}      ./api-gateway' } }
+                stage('AI Service')       { steps { sh 'docker build -t ${DOCKER_REGISTRY}/ai-service:${GIT_COMMIT_SHORT}       ./ai-service' } }
+                stage('Security Service') { steps { sh 'docker build -t ${DOCKER_REGISTRY}/security-service:${GIT_COMMIT_SHORT} ./security-service' } }
             }
         }
         stage('Test') {
@@ -30,6 +31,7 @@ pipeline {
                     sh 'docker push ${DOCKER_REGISTRY}/frontend:${GIT_COMMIT_SHORT}'
                     sh 'docker push ${DOCKER_REGISTRY}/api-gateway:${GIT_COMMIT_SHORT}'
                     sh 'docker push ${DOCKER_REGISTRY}/ai-service:${GIT_COMMIT_SHORT}'
+                    sh 'docker push ${DOCKER_REGISTRY}/security-service:${GIT_COMMIT_SHORT}'
                 }
             }
         }

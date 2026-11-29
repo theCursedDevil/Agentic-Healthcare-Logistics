@@ -43,3 +43,4 @@ function validateToken(payload, signature) {
 }
 
 module.exports = { validateToken };
+

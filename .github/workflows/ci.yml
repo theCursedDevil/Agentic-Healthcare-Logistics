@@ -65,9 +65,10 @@ jobs:
       - name: Build and push
         run: |
           SHORT_SHA=${GITHUB_SHA::7}
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           for svc in frontend api-gateway ai-service security-service; do
-            docker build -t ghcr.io/${{ github.repository }}/$svc:$SHORT_SHA ./$svc
-            docker push ghcr.io/${{ github.repository }}/$svc:$SHORT_SHA
+            docker build -t ghcr.io/$REPO_LOWER/$svc:$SHORT_SHA ./$svc
+            docker push ghcr.io/$REPO_LOWER/$svc:$SHORT_SHA
           done
 
   deploy:

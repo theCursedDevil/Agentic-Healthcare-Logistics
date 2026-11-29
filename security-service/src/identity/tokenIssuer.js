@@ -29,3 +29,4 @@ function issueToken({ patientId, patientName, hospitalName, itineraryId, appoint
 }
 
 module.exports = { issueToken };
+
