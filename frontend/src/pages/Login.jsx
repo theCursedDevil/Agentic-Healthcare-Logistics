@@ -334,24 +334,6 @@ export default function LoginPage() {
                 <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', padding: '0.8rem' }}>
                   {loading ? 'Signing in...' : <>Sign In <ArrowRight size={16} /></>}
                 </button>
-
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: '0.75rem',
-                  margin: '1.25rem 0', color: 'var(--text-muted)', fontSize: '0.75rem',
-                }}>
-                  <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-                  <span>Quick preview</span>
-                  <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ width: '100%' }}
-                  onClick={() => setLoginForm({ email: 'demo@healthcare.in', password: 'Demo@1234' })}
-                >
-                  Fill Demo Patient Credentials
-                </button>
               </form>
             ) : (
               <form onSubmit={handleRegister} noValidate>
