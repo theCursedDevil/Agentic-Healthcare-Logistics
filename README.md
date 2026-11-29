@@ -1,11 +1,14 @@
 # Agentic-Healthcare-Logistics
 
-> **Zero-Middleman Care Coordination** — AI-powered MERN + FastAPI platform that helps rural patients navigate their entire healthcare journey — transport, accommodation, and hospital entry — automatically.
+> **Zero-Middleman Care Coordination** — AI-powered MERN + FastAPI prototype that helps rural patients navigate their entire healthcare journey — symptom triage, transport, fare-scam checks, verified stays, and QR hospital entry.
+
+> **Demo Video:** [Watch DemoAHL.mp4](demo/DemoAHL.mp4)
 
 ---
 
 ## Table of Contents
 
+- [Prototype Highlights & Limitations](#-prototype-highlights--limitations)
 - [Project Structure](#-project-structure)
 - [Quick Start](#-quick-start)
 - [Services & Ports](#-services--ports)
@@ -20,6 +23,21 @@
 - [Demo Credentials](#-demo-credentials)
 - [Tests](#-tests)
 - [Troubleshooting](#-troubleshooting)
+
+---
+
+## ✨ Prototype Highlights & Limitations
+
+### What Works Well Today
+- **Multi-Agent Care Pipeline:** Coordinates symptom triage, travel options, fare-scam detection (`>25%` above public reference rates), nearby stay matching, and security token issuance via LangGraph + Groq (`openai/gpt-oss-120b` / Whisper) + local Ollama + deterministic fallbacks.
+- **Voice & Multilingual Planning:** Supports English, Hindi, Marathi, and Tamil intake via Web Speech API (with Whisper audio upload fallback).
+- **Interactive Maps & Zero-Key Directions:** Uses live browser GPS (`navigator.geolocation`), OpenStreetMap/Leaflet route visualization, OSRM road distances, and one-tap Google Maps / OSM directions links.
+- **Cryptographic Fast Pass Lifecycle:** Issues single-use RSA-2048 signed QR passes, auto-regenerates expired passes if a trip is still active/pending, immediately revokes passes on trip completion or cancellation, and records immutable audit logs with AES-256-GCM PII encryption.
+
+### Known Flaws & Prototype Limitations
+- **No Emergency Time-Window Hospital Rerouting:** If symptom triage detects an urgent/critical window (e.g., needing care within 30 minutes–2 hours) but the user selects a hospital many hours away, the system does **not yet** automatically recommend a closer emergency-capable hospital reachable within the safe treatment window.
+- **No Live Travel or Stay Inventory Yet:** Train schedules/fares (`TRAIN_DATABASE`) and Dharamshala/guest house listings (seeded MongoDB records + curated fallbacks) are prototype datasets rather than live IRCTC/railway feeds or real-time hospital shelter bed availability APIs.
+- **Simulated Identity & Facility Scanners:** Aadhaar/ABHA verification is mocked for prototype safety (`aadhaarAdapter.js`), and hospital gate scanning assumes external hospital reception adoption.
 
 ---
 
