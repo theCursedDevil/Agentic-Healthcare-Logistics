@@ -10,6 +10,80 @@ const { internalHeaders } = require('../middleware/utils');
 
 const SECURITY_SERVICE_URL = process.env.SECURITY_SERVICE_URL || 'http://localhost:4000';
 
+/* ── Shared FastPass issuer helper ── */
+async function issueFastPassForItinerary({ itinerary, patientName, userId, req }) {
+  const appointmentDate = itinerary.appointmentDate instanceof Date
+    ? itinerary.appointmentDate.toISOString().slice(0, 10)
+    : String(itinerary.appointmentDate || '').slice(0, 10);
+  const toHospital = itinerary.toHospital || itinerary.hospitalName;
+
+  let token = `HC-${uuidv4().toUpperCase().replace(/-/g, '').slice(0, 20)}`;
+  const minExpiry = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const apptExpiry = new Date(itinerary.appointmentDate);
+  apptExpiry.setDate(apptExpiry.getDate() + 1);
+  let expiresAt = apptExpiry > minExpiry ? apptExpiry : minExpiry;
+  let signature = null;
+  let signedPayloadJson = null;
+  let issuedAtIso = new Date().toISOString();
+
+  try {
+    const secRes = await axios.post(`${SECURITY_SERVICE_URL}/token/issue`, {
+      patientId: userId.toString(),
+      patientName,
+      hospitalName: toHospital,
+      itineraryId: itinerary._id.toString(),
+      appointmentDate,
+      appointmentTime: itinerary.appointmentTime || '',
+    }, { timeout: 5000, headers: internalHeaders(req) });
+    if (secRes.data?.token) {
+      token = secRes.data.token;
+      signature = secRes.data.signature;
+      signedPayloadJson = secRes.data.payloadString || JSON.stringify(secRes.data.payload);
+      if (secRes.data.issuedAt) issuedAtIso = secRes.data.issuedAt;
+      if (secRes.data.expiresAt) expiresAt = new Date(secRes.data.expiresAt);
+    }
+  } catch (err) {
+    console.warn('Security service unavailable during token issue, using unsigned fallback:', err.message);
+  }
+
+  const qrPayload = JSON.stringify({
+    token,
+    signature,
+    itineraryId: itinerary._id,
+    hospital: toHospital,
+    patient: patientName,
+    appointmentDate,
+    issuedAt: issuedAtIso,
+  });
+
+  const qrDataUrl = await qrcode.toDataURL(qrPayload, {
+    errorCorrectionLevel: 'H',
+    width: 300,
+    color: { dark: '#000000', light: '#ffffff' },
+  });
+
+  const fastPass = await FastPass.create({
+    userId,
+    itineraryId: itinerary._id,
+    token,
+    signature,
+    signedPayloadJson,
+    hospitalName: toHospital,
+    patientName,
+    appointmentDate: new Date(itinerary.appointmentDate),
+    appointmentTime: itinerary.appointmentTime,
+    doctor: itinerary.doctor,
+    department: itinerary.department,
+    status: 'valid',
+    expiresAt,
+  });
+
+  itinerary.fastPassId = fastPass._id;
+  await itinerary.save();
+
+  return { fastPass, qrDataUrl };
+}
+
 /* ── Shared FastPass verifier helper ── */
 async function verifyFastPassHandler(req, res) {
   try {
@@ -179,68 +253,12 @@ router.post('/', authMiddleware, async (req, res) => {
     });
 
     const patientName = `${req.user.firstName} ${req.user.lastName}`;
-    let token = `HC-${uuidv4().toUpperCase().replace(/-/g, '').slice(0, 20)}`;
-    let expiresAt = new Date(appointmentDate);
-    expiresAt.setDate(expiresAt.getDate() + 1);
-    let signature = null;
-    let signedPayloadJson = null;
-    let issuedAtIso = new Date().toISOString();
-
-    // Issue RSA-2048 signed token via security-service
-    try {
-      const secRes = await axios.post(`${SECURITY_SERVICE_URL}/token/issue`, {
-        patientId: req.user._id.toString(),
-        patientName,
-        hospitalName: toHospital,
-        itineraryId: itinerary._id.toString(),
-        appointmentDate,
-        appointmentTime: appointmentTime || '',
-      }, { timeout: 5000, headers: internalHeaders(req) });
-      if (secRes.data?.token) {
-        token = secRes.data.token;
-        signature = secRes.data.signature;
-        signedPayloadJson = secRes.data.payloadString || JSON.stringify(secRes.data.payload);
-        if (secRes.data.issuedAt) issuedAtIso = secRes.data.issuedAt;
-        if (secRes.data.expiresAt) expiresAt = new Date(secRes.data.expiresAt);
-      }
-    } catch (err) {
-      console.warn('Security service unavailable during token issue, using unsigned fallback:', err.message);
-    }
-
-    const qrPayload = JSON.stringify({
-      token,
-      signature,
-      itineraryId: itinerary._id,
-      hospital: toHospital,
-      patient: patientName,
-      appointmentDate,
-      issuedAt: issuedAtIso,
-    });
-
-    const qrDataUrl = await qrcode.toDataURL(qrPayload, {
-      errorCorrectionLevel: 'H',
-      width: 300,
-      color: { dark: '#000000', light: '#ffffff' },
-    });
-
-    const fastPass = await FastPass.create({
-      userId: req.user._id,
-      itineraryId: itinerary._id,
-      token,
-      signature,
-      signedPayloadJson,
-      hospitalName: toHospital,
+    const { fastPass, qrDataUrl } = await issueFastPassForItinerary({
+      itinerary,
       patientName,
-      appointmentDate: new Date(appointmentDate),
-      appointmentTime,
-      doctor,
-      department,
-      status: 'valid',
-      expiresAt,
+      userId: req.user._id,
+      req,
     });
-
-    itinerary.fastPassId = fastPass._id;
-    await itinerary.save();
 
     await AuditLog.create({
       userId: req.user._id,
@@ -252,7 +270,7 @@ router.post('/', authMiddleware, async (req, res) => {
 
     res.status(201).json({
       itinerary,
-      fastPass: { ...fastPass.toObject(), qrDataUrl },
+      fastPass: { ...fastPass.toObject(), tripStatus: itinerary.status, qrDataUrl },
     });
   } catch (err) {
     console.error('Create itinerary error:', err);
@@ -294,24 +312,79 @@ router.patch('/:id/status', authMiddleware, async (req, res) => {
     );
     if (!itinerary) return res.status(404).json({ message: 'Itinerary not found' });
 
-    if (status === 'cancelled' && itinerary.fastPassId) {
-      await FastPass.updateOne(
-        { _id: itinerary.fastPassId, status: 'valid' },
+    if ((status === 'cancelled' || status === 'completed')) {
+      const revokeRes = await FastPass.updateMany(
+        { itineraryId: itinerary._id, status: 'valid' },
         { status: 'revoked' }
       );
-      await AuditLog.create({
-        userId: req.user._id,
-        action: 'FASTPASS_REVOKED',
-        resource: 'FastPass',
-        resourceId: itinerary.fastPassId.toString(),
-        ipAddress: req.ip,
-        metadata: { itineraryId: itinerary._id.toString() },
-      });
+      if (itinerary.fastPassId || revokeRes.modifiedCount > 0) {
+        await AuditLog.create({
+          userId: req.user._id,
+          action: 'FASTPASS_REVOKED',
+          resource: 'FastPass',
+          resourceId: (itinerary.fastPassId || itinerary._id).toString(),
+          ipAddress: req.ip,
+          metadata: { itineraryId: itinerary._id.toString(), reason: status },
+        });
+      }
     }
 
     res.json({ itinerary });
   } catch (err) {
     res.status(500).json({ message: 'Failed to update status' });
+  }
+});
+
+/* ── DELETE /api/itineraries ── Clear finished history (or all with ?scope=all) ── */
+router.delete('/', authMiddleware, async (req, res) => {
+  try {
+    const scope = req.query.scope === 'all' ? 'all' : 'history';
+    const filter = scope === 'all'
+      ? { userId: req.user._id }
+      : { userId: req.user._id, status: { $in: ['completed', 'cancelled'] } };
+
+    const matching = await Itinerary.find(filter).select('_id');
+    const ids = matching.map(d => d._id);
+    if (ids.length > 0) {
+      await FastPass.deleteMany({ userId: req.user._id, itineraryId: { $in: ids } });
+      await Itinerary.deleteMany({ _id: { $in: ids }, userId: req.user._id });
+      await AuditLog.create({
+        userId: req.user._id,
+        action: 'ITINERARY_HISTORY_CLEARED',
+        resource: 'Itinerary',
+        ipAddress: req.ip,
+        metadata: { scope, deletedCount: ids.length },
+      });
+    }
+    res.json({ message: 'History cleared', deletedCount: ids.length });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to clear itinerary history' });
+  }
+});
+
+/* ── DELETE /api/itineraries/:id ── Delete single itinerary and linked FastPass ── */
+router.delete('/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid itinerary ID' });
+    }
+    const itinerary = await Itinerary.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!itinerary) return res.status(404).json({ message: 'Itinerary not found' });
+
+    await FastPass.deleteMany({ itineraryId: itinerary._id, userId: req.user._id });
+    await Itinerary.deleteOne({ _id: itinerary._id, userId: req.user._id });
+
+    await AuditLog.create({
+      userId: req.user._id,
+      action: 'ITINERARY_DELETED',
+      resource: 'Itinerary',
+      resourceId: itinerary._id.toString(),
+      ipAddress: req.ip,
+    });
+
+    res.json({ message: 'Itinerary deleted', id: req.params.id });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to delete itinerary' });
   }
 });
 
@@ -329,4 +402,5 @@ router.get('/fastpass/all', authMiddleware, async (req, res) => {
 router.post('/fastpass/verify', authMiddleware, requireRole(['admin', 'doctor']), verifyFastPassHandler);
 
 router.verifyFastPassHandler = verifyFastPassHandler;
+router.issueFastPassForItinerary = issueFastPassForItinerary;
 module.exports = router;

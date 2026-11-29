@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { QrCode, ShieldCheck, Clock, ArrowRight, Navigation, ExternalLink } from 'lucide-react';
+import { QrCode, ShieldCheck, Clock, ArrowRight, Navigation, ExternalLink, RefreshCw } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import OfflineBanner from '../components/OfflineBanner';
 import RouteMap from '../components/RouteMap';
@@ -52,6 +53,39 @@ export default function HospitalEntry() {
   const [isDemo, setIsDemo] = useState(false);
   const [timeLeft, setTimeLeft] = useState({});
   const [showMap, setShowMap] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const autoRegenAttemptedRef = useRef(new Set());
+
+  const handleRegeneratePass = useCallback(async (targetPass, silent = false) => {
+    if (!targetPass) return;
+    setRegenerating(true);
+    try {
+      let freshPass;
+      if (isDemo) {
+        freshPass = {
+          ...targetPass,
+          _id: 'fp-demo-' + Date.now(),
+          token: 'QR-DEMO-' + Math.random().toString(36).slice(2, 14).toUpperCase(),
+          status: 'valid',
+          expiresAt: new Date(Date.now() + 86400000 * 3).toISOString(),
+        };
+      } else {
+        const res = await api.post(`/fastpass/${targetPass._id}/regenerate`);
+        freshPass = res.data.fastPass;
+      }
+      if (freshPass) {
+        setPasses(prev => [freshPass, ...prev.filter(p => p._id !== targetPass._id && p._id !== freshPass._id)]);
+        setSelected(freshPass);
+        if (!silent) toast.success('Fast Pass regenerated for your active trip.');
+      }
+    } catch (err) {
+      if (!silent) {
+        toast.error(err.response?.data?.message || 'Unable to regenerate Fast Pass.');
+      }
+    } finally {
+      setRegenerating(false);
+    }
+  }, [api, isDemo]);
 
   useEffect(() => {
     const load = async () => {
@@ -101,6 +135,16 @@ export default function HospitalEntry() {
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
   }, [selected]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const isTripActive = ['active', 'pending'].includes(selected.tripStatus);
+    const needsRegen = isTripActive && (selected.status === 'expired' || (selected.status === 'valid' && timeLeft.expired));
+    if (needsRegen && !regenerating && !autoRegenAttemptedRef.current.has(selected._id)) {
+      autoRegenAttemptedRef.current.add(selected._id);
+      handleRegeneratePass(selected, false);
+    }
+  }, [selected, timeLeft.expired, regenerating, handleRegeneratePass]);
 
   if (loading) {
     return (
@@ -327,6 +371,29 @@ export default function HospitalEntry() {
                       ))}
                     </div>
                   </div>
+                )}
+
+                {selected.status === 'revoked' && (
+                  <div style={{
+                    width: '100%', padding: '0.75rem 1rem', borderRadius: 'var(--radius)',
+                    background: 'var(--red-glow)', border: '1px solid var(--red-border)',
+                    color: 'var(--red)', fontSize: '0.82rem', fontWeight: 500, textAlign: 'center',
+                  }}>
+                    This Fast Pass was revoked because the associated trip was completed or cancelled.
+                  </div>
+                )}
+
+                {(selected.status === 'expired' || (selected.status === 'valid' && timeLeft.expired)) &&
+                  ['active', 'pending'].includes(selected.tripStatus) && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={regenerating}
+                      onClick={() => handleRegeneratePass(selected)}
+                    >
+                      <RefreshCw size={15} style={regenerating ? { animation: 'spin 0.85s linear infinite' } : undefined} />
+                      {regenerating ? 'Regenerating Pass…' : 'Regenerate Active Fast Pass'}
+                    </button>
                 )}
 
                 <div style={{

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, MapPin, Train, Home, ArrowRight, Check, X, Navigation } from 'lucide-react';
+import { Plus, Search, MapPin, Train, Home, ArrowRight, Check, X, Navigation, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import OfflineBanner from '../components/OfflineBanner';
 import RouteMap from '../components/RouteMap';
@@ -19,6 +19,7 @@ export default function Itineraries() {
   const [loading, setLoading] = useState(true);
   const [isDemo, setIsDemo] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
+  const [clearingHistory, setClearingHistory] = useState(false);
   const [openMapId, setOpenMapId] = useState(null);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
@@ -44,13 +45,49 @@ export default function Itineraries() {
         await api.patch(`/itineraries/${id}/status`, { status: nextStatus });
       }
       setItems(prev => prev.map(item => (item._id === id ? { ...item, status: nextStatus } : item)));
-      toast.success(`Trip marked as ${nextStatus}.`);
+      toast.success(
+        nextStatus === 'completed' || nextStatus === 'cancelled'
+          ? `Trip marked as ${nextStatus}. Linked Fast Pass revoked.`
+          : `Trip marked as ${nextStatus}.`
+      );
     } catch {
       toast.error('Failed to update itinerary status.');
     } finally {
       setUpdatingId(null);
     }
   };
+
+  const handleDeleteItinerary = async (id) => {
+    setUpdatingId(id);
+    try {
+      if (!isDemo) {
+        await api.delete(`/itineraries/${id}`);
+      }
+      setItems(prev => prev.filter(item => item._id !== id));
+      toast.success('Trip deleted from history.');
+    } catch {
+      toast.error('Failed to delete itinerary.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleClearHistory = async () => {
+    setClearingHistory(true);
+    try {
+      if (!isDemo) {
+        await api.delete('/itineraries?scope=history');
+      }
+      setItems(prev => prev.filter(item => !['completed', 'cancelled'].includes(item.status)));
+      toast.success('Completed and cancelled trip history cleared.');
+    } catch {
+      toast.error('Failed to clear trip history.');
+    } finally {
+      setClearingHistory(false);
+    }
+  };
+
+  const hasFinishedHistory = items.some(item => ['completed', 'cancelled'].includes(item.status));
 
   const filtered = items.filter(i => {
     const matchesStatus = filter === 'all' || i.status === filter;
@@ -79,9 +116,22 @@ export default function Itineraries() {
             <h1 className="page-title">My Itineraries</h1>
             <p className="page-subtitle">Review planned hospital visits, stays, and active Fast Passes.</p>
           </div>
-          <Link to="/journey" className="btn btn-primary">
-            <Plus size={17} /> New Journey
-          </Link>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {hasFinishedHistory && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={clearingHistory}
+                onClick={handleClearHistory}
+                style={{ color: 'var(--red)' }}
+              >
+                <Trash2 size={15} /> {clearingHistory ? 'Clearing…' : 'Clear History'}
+              </button>
+            )}
+            <Link to="/journey" className="btn btn-primary">
+              <Plus size={17} /> New Journey
+            </Link>
+          </div>
         </div>
 
         {isDemo && <OfflineBanner />}
@@ -208,8 +258,8 @@ export default function Itineraries() {
                     />
                   )}
 
-                  {canManage && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                  {canManage ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '0.5rem' }}>
                       <button
                         type="button"
                         className="btn btn-secondary"
@@ -228,7 +278,28 @@ export default function Itineraries() {
                       >
                         <X size={14} /> Cancel
                       </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={updatingId === it._id}
+                        onClick={() => handleDeleteItinerary(it._id)}
+                        aria-label="Delete itinerary"
+                        title="Delete from history"
+                        style={{ padding: '0.45rem 0.6rem', color: 'var(--text-secondary)' }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={updatingId === it._id}
+                      onClick={() => handleDeleteItinerary(it._id)}
+                      style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', color: 'var(--red)' }}
+                    >
+                      <Trash2 size={14} /> Delete from History
+                    </button>
                   )}
                 </div>
               );
