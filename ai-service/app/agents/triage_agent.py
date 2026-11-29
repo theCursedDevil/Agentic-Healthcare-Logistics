@@ -1,14 +1,22 @@
 """
 Triage Agent — screens patient symptoms and assigns urgency/department.
-Uses LLM if available, otherwise rule-based fallback.
+Uses Groq / Ollama via llm_provider with structured Pydantic validation,
+falling back to rule-based triage when no LLM provider is reachable.
 """
-from langchain_openai import ChatOpenAI
+from typing import Literal
+from pydantic import BaseModel, Field
 from langchain_core.messages import SystemMessage, HumanMessage
 from app.graph.state_schema import PatientJourneyState, TriageResult
-from config import get_settings
+from app.tools.llm_provider import invoke_structured
 from loguru import logger
 
-settings = get_settings()
+
+class TriageOutput(BaseModel):
+    severity: Literal["mild", "moderate", "severe", "critical"] = "moderate"
+    recommended_department: str = Field(default="General Medicine")
+    urgency: str = Field(default="Within 48 hours")
+    notes: str = Field(default="")
+
 
 TRIAGE_SYSTEM = """
 You are a medical triage AI for a rural healthcare logistics platform in India.
@@ -42,7 +50,6 @@ async def triage_node(state: PatientJourneyState) -> PatientJourneyState:
     except Exception as e:
         logger.error(f"[{state['job_id']}] Triage failed: {e}")
         state["errors"].append(f"triage: {str(e)}")
-        # Safe fallback
         state["triage_result"] = TriageResult(
             severity="moderate",
             recommended_department="General Medicine",
@@ -57,33 +64,23 @@ async def _run_triage(state: PatientJourneyState) -> TriageResult:
     special_needs = state.get("special_needs", "") or ""
     transcript = state.get("voice_transcript", "") or ""
 
-    # Use LLM if available
-    if settings.OPENAI_API_KEY:
-        llm = ChatOpenAI(
-            model=settings.OPENAI_MODEL,
-            temperature=0.1,
-            api_key=settings.OPENAI_API_KEY,
-        )
-        prompt = f"""
+    prompt = f"""
 Patient: {state['patient_name']}
 Travelling from: {state['from_village']} to {state['to_hospital']}
 Reported symptoms / needs: {special_needs or transcript or 'Not specified'}
 Number of patients: {state['patients_count']}
 """
-        response = await llm.ainvoke([
-            SystemMessage(content=TRIAGE_SYSTEM),
-            HumanMessage(content=prompt),
-        ])
-        import json
-        raw = response.content.strip()
-        if raw.startswith("```"):
-            raw = raw.strip("`").removeprefix("json").strip()
-        data = json.loads(raw)
+    parsed, provider = await invoke_structured(
+        TriageOutput,
+        [SystemMessage(content=TRIAGE_SYSTEM), HumanMessage(content=prompt)],
+    )
+    if parsed:
+        logger.info(f"Triage evaluated via {provider}: {parsed.severity}")
         return TriageResult(
-            severity=data.get("severity", "moderate"),
-            recommended_department=data.get("recommended_department", "General Medicine"),
-            urgency=data.get("urgency", "Within 48 hours"),
-            notes=data.get("notes", ""),
+            severity=parsed.severity,
+            recommended_department=parsed.recommended_department,
+            urgency=parsed.urgency,
+            notes=parsed.notes,
         )
 
     # Rule-based fallback

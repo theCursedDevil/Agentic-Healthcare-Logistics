@@ -236,9 +236,12 @@ cd frontend && npm start
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `JWT_SECRET` | ✅ | Min 32 chars — signs all auth tokens |
-| `OPENAI_API_KEY` | ⚡ Optional | Powers GPT-4o triage + Whisper voice. Agents fall back to rule-based logic without it |
+| `LLM_PROVIDER` | ⚡ Optional | `auto` (Groq → Ollama → rule-based), `groq`, or `ollama` |
+| `GROQ_API_KEY` | ⚡ Optional | Powers Groq Llama triage/orchestration + Whisper voice |
+| `OLLAMA_BASE_URL` | ⚡ Optional | Local Ollama endpoint (default `http://localhost:11434/v1`) |
 | `PII_ENCRYPTION_KEY` | ✅ | 32-char AES-256 key for Aadhaar/phone encryption |
 | `PII_HASH_SALT` | ✅ | HMAC salt for Aadhaar deduplication hashes |
+| `INTERNAL_API_SECRET` | ⚡ Optional | Shared secret protecting internal service calls |
 
 ### `api-gateway/.env`
 
@@ -257,8 +260,11 @@ cd frontend && npm start
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | 8000 | Uvicorn port |
-| `OPENAI_API_KEY` | — | Optional — enables LLM triage + Whisper |
-| `OPENAI_MODEL` | `gpt-4o-mini` | LLM model for triage agent |
+| `LLM_PROVIDER` | `auto` | `auto`, `groq`, `ollama`, or `openai` |
+| `GROQ_API_KEY` | — | Optional — enables Groq Llama + Whisper |
+| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq chat model |
+| `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | Local Ollama OpenAI-compatible URL |
+| `OLLAMA_MODEL` | `llama3.2` | Local Ollama model name |
 | `MONGO_URI` | `mongodb://localhost:27017/healthcare` | For accommodation + patient queries |
 | `NEO4J_URI` | `bolt://localhost:7687` | Graph database |
 | `NEO4J_USER` | `neo4j` | Neo4j username |

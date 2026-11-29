@@ -135,3 +135,30 @@ class TestHospitalTool:
         from app.tools.hospital_tool import get_hospital_info
         info = await get_hospital_info("Random Hospital XYZ")
         assert "official_name" in info
+
+
+# ── LLM Provider (Groq / Ollama) tests ─────────────────────────────
+class TestLLMProvider:
+    def test_strip_code_fences(self):
+        from app.tools.llm_provider import _strip_code_fences
+        raw = '```json\n{"severity": "mild"}\n```'
+        assert _strip_code_fences(raw) == '{"severity": "mild"}'
+
+    def test_provider_selection_groq_and_ollama(self, monkeypatch):
+        from config import get_settings
+        from app.tools.llm_provider import get_active_provider_name, get_llm_candidates
+
+        get_settings.cache_clear()
+        monkeypatch.setenv("LLM_PROVIDER", "groq")
+        monkeypatch.setenv("GROQ_API_KEY", "gsk_test_real_key_123456")
+        assert get_active_provider_name() == "groq"
+        candidates = get_llm_candidates()
+        assert [name for name, _ in candidates] == ["groq"]
+
+        get_settings.cache_clear()
+        monkeypatch.setenv("LLM_PROVIDER", "ollama")
+        monkeypatch.delenv("GROQ_API_KEY", raising=False)
+        assert get_active_provider_name() == "ollama"
+        candidates = get_llm_candidates()
+        assert [name for name, _ in candidates] == ["ollama"]
+        get_settings.cache_clear()

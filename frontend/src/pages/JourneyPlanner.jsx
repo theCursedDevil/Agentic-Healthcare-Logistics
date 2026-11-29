@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Mic,
@@ -18,15 +18,12 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useVoice } from '../hooks/useVoice';
+import { LANGUAGES as ALL_LANGUAGES, getPlannerCopy } from '../utils/languageMap';
 import OfflineBanner from '../components/OfflineBanner';
 import toast from 'react-hot-toast';
 
-const LANGUAGES = [
-  { code: 'en-IN', label: 'English' },
-  { code: 'hi-IN', label: 'हिन्दी' },
-  { code: 'mr-IN', label: 'मराठी' },
-  { code: 'ta-IN', label: 'தமிழ்' },
-];
+const LANGUAGES = ALL_LANGUAGES.slice(0, 4).map(l => ({ code: l.code, label: l.nativeName }));
 
 const STEPS = [
   { num: 1, label: 'Trip Details' },
@@ -41,8 +38,6 @@ export default function JourneyPlanner() {
   const { api, user } = useAuth();
   const [step, setStep] = useState(1);
   const [lang, setLang] = useState('en-IN');
-  const [listening, setListening] = useState(false);
-  const [transcript, setTranscript] = useState('');
   const [form, setForm] = useState({
     fromVillage: '',
     toHospital: '',
@@ -62,57 +57,24 @@ export default function JourneyPlanner() {
   const [selectedAccom, setSelectedAccom] = useState(null);
   const [itinerary, setItinerary] = useState(null);
 
-  const recognitionRef = useRef(null);
-  const transcriptRef = useRef('');
+  const copy = getPlannerCopy(lang);
 
   const addLog = (agent, msg) => {
     setAgentLog(prev => [...prev, { agent, msg, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
   };
 
-  /* ── Voice Input ── */
-  const startListening = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      toast.error('Voice input is not supported in this browser.');
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = lang;
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    transcriptRef.current = '';
-
-    recognition.onstart = () => setListening(true);
-    recognition.onresult = (e) => {
-      const result = Array.from(e.results).map(r => r[0].transcript).join('');
-      transcriptRef.current = result;
-      setTranscript(result);
-    };
-    recognition.onend = () => {
-      setListening(false);
-      if (transcriptRef.current) parseVoiceInput(transcriptRef.current);
-    };
-    recognition.onerror = () => {
-      setListening(false);
-      toast.error('Could not capture voice. Please try again.');
-    };
-
-    recognitionRef.current = recognition;
-    recognition.start();
-  };
-
-  const stopListening = () => {
-    recognitionRef.current?.stop();
-    setListening(false);
-  };
-
-  const parseVoiceInput = (text) => {
+  const parseVoiceInput = useCallback((text) => {
     const lowerText = text.toLowerCase();
-    setTranscript(text);
     if (lowerText.includes('aiims')) setForm(p => ({ ...p, toHospital: 'AIIMS Mumbai' }));
     else if (lowerText.includes('kem')) setForm(p => ({ ...p, toHospital: 'KEM Hospital' }));
+    else if (lowerText.includes('tata')) setForm(p => ({ ...p, toHospital: 'Tata Memorial Hospital' }));
     toast.success('Voice captured! Review your trip details below.');
-  };
+  }, []);
+
+  const { listening, transcript, startListening, stopListening } = useVoice({
+    language: lang,
+    onResult: parseVoiceInput,
+  });
 
   /* ── Step 1 -> 2: Find Transport ── */
   const handleFindTransport = async () => {
@@ -331,10 +293,10 @@ export default function JourneyPlanner() {
         {/* Header */}
         <div className="page-header">
           <div>
-            <div className="page-eyebrow">Care Coordinator</div>
-            <h1 className="page-title">Plan a Journey</h1>
+            <div className="page-eyebrow">{copy.eyebrow}</div>
+            <h1 className="page-title">{copy.title}</h1>
             <p className="page-subtitle">
-              Book verified travel, a nearby stay, and a hospital entry pass in minutes.
+              {copy.subtitle}
             </p>
           </div>
         </div>
@@ -374,7 +336,7 @@ export default function JourneyPlanner() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
                   <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 700 }}>
-                    Where are you travelling?
+                    {copy.whereHeading}
                   </h2>
                   <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                     {LANGUAGES.map(l => (
@@ -426,10 +388,10 @@ export default function JourneyPlanner() {
                   </button>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {listening ? 'Listening… speak now' : 'Tap microphone to speak'}
+                      {listening ? copy.voiceListening : copy.voiceTitle}
                     </div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                      {transcript || 'Example: "I need to visit AIIMS Mumbai next Monday"'}
+                      {transcript || copy.voiceExample}
                     </div>
                   </div>
                 </div>
@@ -437,7 +399,7 @@ export default function JourneyPlanner() {
                 {/* Form Fields */}
                 <div className="form-2col">
                   <div>
-                    <label className="field-label" htmlFor="from-village">Starting Village / City *</label>
+                    <label className="field-label" htmlFor="from-village">{copy.fromLabel}</label>
                     <input
                       id="from-village"
                       className="field-input"
@@ -448,7 +410,7 @@ export default function JourneyPlanner() {
                     />
                   </div>
                   <div>
-                    <label className="field-label" htmlFor="to-hospital">Destination Hospital *</label>
+                    <label className="field-label" htmlFor="to-hospital">{copy.toLabel}</label>
                     <input
                       id="to-hospital"
                       className="field-input"
@@ -459,7 +421,7 @@ export default function JourneyPlanner() {
                     />
                   </div>
                   <div>
-                    <label className="field-label" htmlFor="appt-date">Appointment Date *</label>
+                    <label className="field-label" htmlFor="appt-date">{copy.dateLabel}</label>
                     <input
                       id="appt-date"
                       className="field-input"
@@ -516,7 +478,7 @@ export default function JourneyPlanner() {
 
                 <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
                   <button type="button" className="btn btn-primary" onClick={handleFindTransport} disabled={loading}>
-                    {loading ? 'Finding best routes…' : <>Find Routes <ArrowRight size={16} /></>}
+                    {loading ? 'Finding best routes…' : <>{copy.findRoutes} <ArrowRight size={16} /></>}
                   </button>
                 </div>
               </div>

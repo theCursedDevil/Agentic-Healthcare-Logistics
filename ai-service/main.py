@@ -2,11 +2,13 @@
 Agentic Healthcare — AI Service
 FastAPI application entry point.
 """
-from fastapi import FastAPI
+import sys
+import uuid
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from loguru import logger
-import sys
 
 from app.routers.agent_router  import router as agent_router
 from app.routers.voice_router  import router as voice_router
@@ -37,8 +39,9 @@ logger.add(
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
+    from app.tools.llm_provider import get_active_provider_name
     logger.info("=== Agentic Healthcare AI Service starting ===")
-    logger.info(f"OpenAI model : {settings.OPENAI_MODEL}")
+    logger.info(f"LLM provider : {get_active_provider_name()} (Groq={settings.GROQ_MODEL}, Ollama={settings.OLLAMA_MODEL})")
     logger.info(f"MongoDB URI  : {settings.MONGO_URI}")
     logger.info(f"Neo4j URI    : {settings.NEO4J_URI}")
 
@@ -88,6 +91,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_context_and_internal_auth(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    public_paths = {"/", "/health", "/health/detailed", "/docs", "/redoc", "/openapi.json"}
+    if settings.INTERNAL_API_SECRET and request.url.path not in public_paths:
+        if request.headers.get("X-Internal-Secret") != settings.INTERNAL_API_SECRET:
+            return JSONResponse(status_code=403, content={"detail": "Forbidden: invalid internal secret"})
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 # ── Routers ────────────────────────────────────────────────────────
 app.include_router(health_router)

@@ -59,6 +59,7 @@ app.use('/api/itineraries', itineraryRoutes);
 app.use('/api/fastpass',    fastPassRoutes);
 app.use('/api/agents',      agentLimiter, agentRoutes);
 app.get('/api/patients/stats', agentLimiter, authMiddleware, agentRoutes.getPatientStats);
+app.post('/api/voice/transcribe', agentLimiter, authMiddleware, agentRoutes.proxyVoiceTranscribe);
 
 /* ── 404 + Error handlers ── */
 app.use(notFound);

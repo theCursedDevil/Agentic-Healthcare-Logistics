@@ -4,8 +4,9 @@ const mongoose = require("mongoose");
 const cors     = require("cors");
 const helmet   = require("helmet");
 const { getPublicKeyPem }  = require("./src/vault/keyManager");
-const { signPayload, verifySignature } = require("./src/vault/keyManager");
-const { verifyAadhaar }   = require("./src/identity/aadhaarAdapter");
+const { signPayload }      = require("./src/vault/keyManager");
+const { encrypt, decrypt } = require("./src/vault/piiEncryptor");
+const { verifyAadhaar }    = require("./src/identity/aadhaarAdapter");
 const { issueToken }       = require("./src/identity/tokenIssuer");
 const { validateToken }    = require("./src/identity/tokenValidator");
 const { log }              = require("./src/audit/auditLogger");
@@ -16,6 +17,19 @@ const PORT = process.env.SECURITY_PORT || 4000;
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5000" }));
 app.use(express.json());
+
+app.use((req, res, next) => {
+  const reqId = req.get("X-Request-ID");
+  if (reqId) res.setHeader("X-Request-ID", reqId);
+  const publicPaths = ["/health", "/public-key"];
+  const secret = process.env.INTERNAL_API_SECRET;
+  if (secret && !publicPaths.includes(req.path)) {
+    if (req.get("X-Internal-Secret") !== secret) {
+      return res.status(403).json({ error: "Forbidden: invalid internal secret" });
+    }
+  }
+  next();
+});
 
 // ── Connect MongoDB ─────────────────────────────────────────────
 mongoose.connect(process.env.MONGO_URI || "mongodb://localhost:27017/healthcare")
@@ -104,6 +118,36 @@ app.post("/sign", async (req, res) => {
     }
     const signature = signPayload(typeof payload === "string" ? payload : JSON.stringify(payload));
     res.json({ signature });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Encrypt PII field
+app.post("/vault/encrypt", async (req, res) => {
+  try {
+    const { value, patientId } = req.body || {};
+    if (!value) {
+      return res.status(400).json({ error: "value is required" });
+    }
+    const encrypted = encrypt(value);
+    await log({ userId: patientId, action: "PII_ACCESSED", resource: "Vault", ipAddress: req.ip, severity: "info" });
+    res.json({ encrypted });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Decrypt PII field
+app.post("/vault/decrypt", async (req, res) => {
+  try {
+    const { encrypted, patientId } = req.body || {};
+    if (!encrypted || !encrypted.ciphertext) {
+      return res.status(400).json({ error: "encrypted object is required" });
+    }
+    const value = decrypt(encrypted);
+    await log({ userId: patientId, action: "PII_ACCESSED", resource: "Vault", ipAddress: req.ip, severity: "info" });
+    res.json({ value });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

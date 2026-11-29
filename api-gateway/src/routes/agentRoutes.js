@@ -2,15 +2,16 @@ const express = require('express');
 const router = express.Router();
 const axios = require('axios');
 const { authMiddleware } = require('../middleware/authMiddleware');
+const { internalHeaders } = require('../middleware/utils');
 const { emitAgentStatus } = require('../services/websocketService');
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
 
 /* ── Proxy helper ── */
-const proxyToAI = async (path, body) => {
+const proxyToAI = async (path, body, req) => {
   const res = await axios.post(`${AI_SERVICE_URL}${path}`, body, {
     timeout: 30000,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(req) },
   });
   return res.data;
 };
@@ -33,7 +34,7 @@ router.post('/transport', authMiddleware, async (req, res) => {
         appointment_date: appointmentDate,
         patients_count: patientsCount || 1,
         special_needs: specialNeeds || '',
-      });
+      }, req);
       emitAgentStatus(req.user._id, 'travel', 'done', 'Routes retrieved');
       emitAgentStatus(req.user._id, 'scam_detector', 'done', 'Fare verification complete');
     } catch (err) {
@@ -99,7 +100,7 @@ router.post('/accommodation', authMiddleware, async (req, res) => {
     emitAgentStatus(req.user._id, 'accommodation', 'running', `Finding stays near ${req.body.hospital || 'hospital'}`);
     let data;
     try {
-      data = await proxyToAI('/agents/accommodation', req.body);
+      data = await proxyToAI('/agents/accommodation', req.body, req);
       emitAgentStatus(req.user._id, 'accommodation', 'done', 'Verified stays retrieved');
     } catch {
       const { hospital } = req.body;
@@ -125,7 +126,7 @@ router.post('/triage', authMiddleware, async (req, res) => {
     emitAgentStatus(req.user._id, 'triage', 'running', 'Reviewing symptoms');
     let data;
     try {
-      data = await proxyToAI('/agents/triage', req.body);
+      data = await proxyToAI('/agents/triage', req.body, req);
       emitAgentStatus(req.user._id, 'triage', 'done', 'Triage complete');
     } catch {
       data = {
@@ -185,5 +186,30 @@ const getPatientStats = async (req, res) => {
 
 router.get('/patients/stats', authMiddleware, getPatientStats);
 router.getPatientStats = getPatientStats;
+
+/* ── POST /api/voice/transcribe ── Stream multipart audio to AI Whisper ── */
+const proxyVoiceTranscribe = async (req, res) => {
+  try {
+    const contentType = req.headers['content-type'];
+    if (!contentType || !contentType.includes('multipart/form-data')) {
+      return res.status(400).json({ message: 'multipart/form-data audio upload is required' });
+    }
+    const response = await axios.post(`${AI_SERVICE_URL}/voice/transcribe`, req, {
+      timeout: 30000,
+      maxBodyLength: 10 * 1024 * 1024,
+      headers: {
+        'Content-Type': contentType,
+        ...(req.headers['content-length'] && { 'Content-Length': req.headers['content-length'] }),
+        ...internalHeaders(req),
+      },
+    });
+    res.json(response.data);
+  } catch (err) {
+    const status = err.response?.status || 502;
+    res.status(status).json({ message: err.response?.data?.detail || 'Voice transcription failed' });
+  }
+};
+
+router.proxyVoiceTranscribe = proxyVoiceTranscribe;
 
 module.exports = router;

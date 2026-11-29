@@ -5,6 +5,7 @@ const qrcode = require('qrcode');
 const { v4: uuidv4 } = require('uuid');
 const { Itinerary, FastPass, AuditLog } = require('../models/Itinerary');
 const { authMiddleware, requireRole } = require('../middleware/authMiddleware');
+const { internalHeaders } = require('../middleware/utils');
 
 const SECURITY_SERVICE_URL = process.env.SECURITY_SERVICE_URL || 'http://localhost:4000';
 
@@ -45,7 +46,7 @@ async function verifyFastPassHandler(req, res) {
         const secRes = await axios.post(
           `${SECURITY_SERVICE_URL}/token/validate`,
           { payload: fastPass.signedPayload, signature: signatureToCheck },
-          { timeout: 5000 }
+          { timeout: 5000, headers: internalHeaders(req) }
         );
         if (!secRes.data?.valid) {
           return res.status(403).json({
@@ -187,7 +188,7 @@ router.post('/', authMiddleware, async (req, res) => {
         itineraryId: itinerary._id.toString(),
         appointmentDate,
         appointmentTime: appointmentTime || '',
-      }, { timeout: 5000 });
+      }, { timeout: 5000, headers: internalHeaders(req) });
       if (secRes.data?.token) {
         token = secRes.data.token;
         signature = secRes.data.signature;

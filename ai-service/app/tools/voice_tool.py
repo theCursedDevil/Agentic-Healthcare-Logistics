@@ -24,23 +24,32 @@ SUPPORTED_LANGUAGES = {
 
 async def transcribe_audio(audio_bytes: bytes, language_hint: str = None) -> dict:
     """
-    Transcribe audio bytes using OpenAI Whisper.
+    Transcribe audio bytes using Groq Whisper (preferred) or OpenAI Whisper.
     Returns: { transcript: str, detected_language: str, confidence: float }
     """
-    if not settings.OPENAI_API_KEY:
-        logger.warning("OPENAI_API_KEY not set — voice transcription unavailable")
+    from app.tools.llm_provider import _is_real_key
+    use_groq = _is_real_key(settings.GROQ_API_KEY)
+    use_openai = _is_real_key(settings.OPENAI_API_KEY)
+
+    if not use_groq and not use_openai:
+        logger.warning("No GROQ_API_KEY or OPENAI_API_KEY set — voice transcription unavailable")
         return {"transcript": "", "detected_language": "en-IN", "confidence": 0.0}
 
     try:
         import openai
-        client = openai.AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        if use_groq:
+            client = openai.AsyncOpenAI(api_key=settings.GROQ_API_KEY, base_url=settings.GROQ_BASE_URL)
+            model_name = settings.GROQ_WHISPER_MODEL
+        else:
+            client = openai.AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+            model_name = "whisper-1"
 
         # Whisper expects a file-like object
         audio_file = io.BytesIO(audio_bytes)
         audio_file.name = "audio.webm"  # Browser typically sends WebM
 
         params = {
-            "model":           "whisper-1",
+            "model":           model_name,
             "file":            audio_file,
             "response_format": "verbose_json",
         }

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const winston = require('winston');
 
@@ -27,10 +28,15 @@ const logger = winston.createLogger({
 /* ── Request Logger Middleware ─────────────────────────────────────── */
 const requestLogger = (req, res, next) => {
   const start = Date.now();
+  const requestId = req.get('X-Request-ID') || crypto.randomUUID();
+  req.requestId = requestId;
+  res.setHeader('X-Request-ID', requestId);
+
   res.on('finish', () => {
     const duration = Date.now() - start;
     const logFn = res.statusCode >= 400 ? 'warn' : 'info';
     logger[logFn](`${req.method} ${req.originalUrl}`, {
+      requestId,
       status: res.statusCode,
       duration: `${duration}ms`,
       ip: req.ip,
@@ -39,6 +45,11 @@ const requestLogger = (req, res, next) => {
   });
   next();
 };
+
+const internalHeaders = (req) => ({
+  ...(req?.requestId && { 'X-Request-ID': req.requestId }),
+  ...(process.env.INTERNAL_API_SECRET && { 'X-Internal-Secret': process.env.INTERNAL_API_SECRET }),
+});
 
 /* ── Rate Limiters ─────────────────────────────────────────────────── */
 const generalLimiter = rateLimit({
@@ -101,6 +112,7 @@ const notFound = (req, res) => {
 module.exports = {
   logger,
   requestLogger,
+  internalHeaders,
   generalLimiter,
   authLimiter,
   agentLimiter,

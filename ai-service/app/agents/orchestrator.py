@@ -1,23 +1,18 @@
 """
 Orchestrator — determines agent sequence from patient context.
-Called before the graph runs to customise the pipeline order if needed.
+Supports Groq API and local Ollama via llm_provider, with deterministic fallback.
 """
-from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, Field
 from langchain_core.messages import SystemMessage, HumanMessage
 from app.graph.state_schema import PatientJourneyState
-from config import get_settings
+from app.tools.llm_provider import invoke_structured
 from loguru import logger
 
-settings = get_settings()
 
-
-def get_llm():
-    if not settings.OPENAI_API_KEY:
-        return None
-    return ChatOpenAI(
-        model=settings.OPENAI_MODEL,
-        temperature=settings.OPENAI_TEMPERATURE,
-        api_key=settings.OPENAI_API_KEY,
+class AgentSequenceOutput(BaseModel):
+    sequence: list[str] = Field(
+        default=["triage", "travel", "scam_detector", "accommodation", "security"],
+        description="Ordered list of agent node names to execute",
     )
 
 
@@ -32,24 +27,15 @@ Available agents:
 - accommodation: find nearby dharamshalas/guest houses
 - security: verify identity and issue Fast Pass QR
 
-Return ONLY a JSON array of agent names in order, e.g.:
-["triage", "travel", "scam_detector", "accommodation", "security"]
+Return ONLY valid JSON matching {"sequence": [...]}.
 """
+
+DEFAULT_SEQUENCE = ["triage", "travel", "scam_detector", "accommodation", "security"]
 
 
 async def determine_agent_sequence(patient_context: dict) -> list[str]:
-    """
-    Use LLM to decide agent sequence. Falls back to default if LLM unavailable.
-    """
-    default_sequence = ["triage", "travel", "scam_detector", "accommodation", "security"]
-
-    llm = get_llm()
-    if not llm:
-        logger.warning("OpenAI key not set — using default agent sequence")
-        return default_sequence
-
-    try:
-        prompt = f"""
+    """Use Groq/Ollama LLM to decide agent sequence, falling back to default."""
+    prompt = f"""
 Patient needs: {patient_context.get('special_needs', 'none')}
 From: {patient_context.get('from_village')}
 To hospital: {patient_context.get('to_hospital')}
@@ -58,20 +44,16 @@ Appointment: {patient_context.get('appointment_date')}
 
 Determine the optimal agent sequence.
 """
-        response = await llm.ainvoke([
-            SystemMessage(content=ORCHESTRATOR_SYSTEM),
-            HumanMessage(content=prompt),
-        ])
-        import json
-        raw = response.content.strip()
-        if raw.startswith("```"):
-            raw = raw.strip("`").removeprefix("json").strip()
-        sequence = json.loads(raw)
-        logger.info(f"Orchestrator selected sequence: {sequence}")
-        return sequence
-    except Exception as e:
-        logger.warning(f"Orchestrator LLM failed ({e}), using default sequence")
-        return default_sequence
+    parsed, provider = await invoke_structured(
+        AgentSequenceOutput,
+        [SystemMessage(content=ORCHESTRATOR_SYSTEM), HumanMessage(content=prompt)],
+    )
+    if parsed and parsed.sequence:
+        logger.info(f"Orchestrator ({provider}) selected sequence: {parsed.sequence}")
+        return parsed.sequence
+
+    logger.info("Using default deterministic agent sequence")
+    return DEFAULT_SEQUENCE
 
 
 async def orchestrator_node(state: PatientJourneyState) -> PatientJourneyState:
