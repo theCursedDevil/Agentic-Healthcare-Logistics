@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { QrCode, ShieldCheck, Clock, ArrowRight, Navigation, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import OfflineBanner from '../components/OfflineBanner';
+import RouteMap from '../components/RouteMap';
 
 function QRDisplay({ value, size = 210 }) {
   try {
@@ -50,6 +51,7 @@ export default function HospitalEntry() {
   const [loading, setLoading] = useState(true);
   const [isDemo, setIsDemo] = useState(false);
   const [timeLeft, setTimeLeft] = useState({});
+  const [showMap, setShowMap] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -354,15 +356,30 @@ export default function HospitalEntry() {
                 </div>
 
                 {selected.hospitalName && (
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.hospitalName)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-secondary"
-                    style={{ width: '100%', textDecoration: 'none' }}
-                  >
-                    <Navigation size={15} /> Get Directions to {selected.hospitalName} <ExternalLink size={14} />
-                  </a>
+                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowMap(v => !v)}
+                        className="btn btn-secondary"
+                        style={{ flex: 1 }}
+                      >
+                        <Navigation size={15} /> {showMap ? 'Hide Route Map' : `Show Map to ${selected.hospitalName}`}
+                      </button>
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.hospitalName)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-secondary"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Google Maps <ExternalLink size={14} />
+                      </a>
+                    </div>
+                    {showMap && (
+                      <RouteMap toLabel={selected.hospitalName} height={200} />
+                    )}
+                  </div>
                 )}
               </div>
             </div>

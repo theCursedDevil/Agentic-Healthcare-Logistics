@@ -164,9 +164,10 @@ export default function RouteMap({ fromLabel, toLabel, initialOriginCoords = nul
       });
       mapRef.current = map;
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 18,
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19,
       }).addTo(map);
 
       if (origin) {
@@ -239,11 +240,21 @@ export default function RouteMap({ fromLabel, toLabel, initialOriginCoords = nul
 
   const originParam = coordsState.origin
     ? `${coordsState.origin.lat},${coordsState.origin.lng}`
-    : (fromLabel || '');
+    : (fromLabel || '').trim();
   const destParam = coordsState.dest
     ? `${coordsState.dest.lat},${coordsState.dest.lng}`
-    : (toLabel || '');
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originParam)}&destination=${encodeURIComponent(destParam)}`;
+    : (toLabel || '').trim();
+
+  const gmParams = new URLSearchParams({ api: '1' });
+  if (originParam) gmParams.set('origin', originParam);
+  if (destParam) gmParams.set('destination', destParam);
+  const directionsUrl = `https://www.google.com/maps/dir/?${gmParams.toString()}`;
+
+  const osmUrl = coordsState.origin && coordsState.dest
+    ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${coordsState.origin.lat}%2C${coordsState.origin.lng}%3B${coordsState.dest.lat}%2C${coordsState.dest.lng}`
+    : destParam
+      ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(destParam)}`
+      : 'https://www.openstreetmap.org/';
 
   return (
     <div style={{
@@ -303,7 +314,16 @@ export default function RouteMap({ fromLabel, toLabel, initialOriginCoords = nul
             className="btn btn-secondary"
             style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', textDecoration: 'none' }}
           >
-            Directions <ExternalLink size={12} />
+            Google Maps <ExternalLink size={12} />
+          </a>
+          <a
+            href={osmUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary"
+            style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', textDecoration: 'none' }}
+          >
+            OSM <ExternalLink size={12} />
           </a>
         </div>
       </div>
