@@ -11,14 +11,14 @@ const { signPayload, canonicalStringify } = require("../vault/keyManager");
  * @returns {{ token, payload, payloadString, signature, expiresAt, issuedAt }}
  */
 function issueToken({ patientId, patientName, hospitalName, itineraryId, appointmentDate, appointmentTime, ttlDays = 3 }) {
-  const token     = `HC-${uuidv4().replace(/-/g, "").toUpperCase().slice(0, 20)}`;
-  const issuedAt  = new Date();
+  const token = `HC-${uuidv4().replace(/-/g, "").toUpperCase().slice(0, 20)}`;
+  const issuedAt = new Date();
   const expiresAt = new Date(issuedAt.getTime() + ttlDays * 24 * 60 * 60 * 1000);
 
   const payload = {
     token, patientId, patientName, hospitalName,
     itineraryId, appointmentDate, appointmentTime,
-    issuedAt:  issuedAt.toISOString(),
+    issuedAt: issuedAt.toISOString(),
     expiresAt: expiresAt.toISOString(),
   };
 

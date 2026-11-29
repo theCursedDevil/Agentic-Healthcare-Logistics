@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const axios = require('axios');
 const qrcode = require('qrcode');
 const { v4: uuidv4 } = require('uuid');
@@ -127,6 +128,11 @@ router.post('/', authMiddleware, async (req, res) => {
 
     if (!fromVillage || !toHospital || !appointmentDate) {
       return res.status(400).json({ message: 'fromVillage, toHospital, and appointmentDate are required' });
+    }
+
+    const parsedDate = new Date(appointmentDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return res.status(400).json({ message: 'Invalid appointmentDate' });
     }
 
     const normalizedTransport = transport && typeof transport === 'object'
@@ -257,6 +263,9 @@ router.post('/', authMiddleware, async (req, res) => {
 /* ── GET /api/itineraries/:id ── */
 router.get('/:id', authMiddleware, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid itinerary ID' });
+    }
     const itinerary = await Itinerary.findOne({ _id: req.params.id, userId: req.user._id })
       .populate('fastPassId');
 
@@ -270,6 +279,9 @@ router.get('/:id', authMiddleware, async (req, res) => {
 /* ── PATCH /api/itineraries/:id/status ── */
 router.patch('/:id/status', authMiddleware, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid itinerary ID' });
+    }
     const { status } = req.body;
     const validStatuses = ['pending', 'active', 'completed', 'cancelled'];
     if (!validStatuses.includes(status)) {
@@ -281,6 +293,22 @@ router.patch('/:id/status', authMiddleware, async (req, res) => {
       { new: true }
     );
     if (!itinerary) return res.status(404).json({ message: 'Itinerary not found' });
+
+    if (status === 'cancelled' && itinerary.fastPassId) {
+      await FastPass.updateOne(
+        { _id: itinerary.fastPassId, status: 'valid' },
+        { status: 'revoked' }
+      );
+      await AuditLog.create({
+        userId: req.user._id,
+        action: 'FASTPASS_REVOKED',
+        resource: 'FastPass',
+        resourceId: itinerary.fastPassId.toString(),
+        ipAddress: req.ip,
+        metadata: { itineraryId: itinerary._id.toString() },
+      });
+    }
+
     res.json({ itinerary });
   } catch (err) {
     res.status(500).json({ message: 'Failed to update status' });

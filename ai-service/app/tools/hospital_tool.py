@@ -4,7 +4,7 @@ Looks up hospital metadata: departments, OPD timings, availability.
 Production: integrate with NHA (National Health Authority) hospital registry.
 """
 from loguru import logger
-from motor.motor_asyncio import AsyncIOMotorClient
+from app.graph.checkpointer import get_mongo_client
 from config import get_settings
 
 settings = get_settings()
@@ -101,13 +101,11 @@ async def get_hospital_info(hospital_name: str) -> dict:
     """
     # Try MongoDB first
     try:
-        client = AsyncIOMotorClient(settings.MONGO_URI, serverSelectionTimeoutMS=2000)
-        db     = client[settings.MONGO_DB_NAME]
-        doc    = await db.hospitals.find_one(
+        db  = get_mongo_client()[settings.MONGO_DB_NAME]
+        doc = await db.hospitals.find_one(
             {"$text": {"$search": hospital_name}},
             {"_id": 0}
         )
-        client.close()
         if doc:
             return doc
     except Exception as e:

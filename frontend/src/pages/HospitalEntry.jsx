@@ -40,6 +40,7 @@ const STATUS_BADGE = {
   valid:   { label: 'Valid',   color: 'var(--teal-hover)', bg: 'var(--teal-glow)', border: 'var(--teal-border)' },
   used:    { label: 'Used',    color: 'var(--text-secondary)', bg: 'var(--bg-subtle)', border: 'var(--border)' },
   expired: { label: 'Expired', color: 'var(--red)', bg: 'var(--red-glow)', border: 'var(--red-border)' },
+  revoked: { label: 'Revoked', color: 'var(--red)', bg: 'var(--red-glow)', border: 'var(--red-border)' },
 };
 
 export default function HospitalEntry() {

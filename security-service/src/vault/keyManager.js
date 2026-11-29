@@ -3,12 +3,12 @@
  * In production: use AWS KMS, HashiCorp Vault, or Azure Key Vault.
  */
 const crypto = require("crypto");
-const fs     = require("fs");
-const path   = require("path");
+const fs = require("fs");
+const path = require("path");
 
 const KEYS_DIR = path.join(__dirname, "../../keys");
 let _privateKey = null;
-let _publicKey  = null;
+let _publicKey = null;
 
 function canonicalStringify(value) {
   if (value === null || typeof value !== "object") {
@@ -29,11 +29,11 @@ function generateAndSaveRSAKeys() {
   ensureKeysDir();
   const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
     modulusLength: 2048,
-    publicKeyEncoding:  { type: "spki",  format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
   });
   fs.writeFileSync(path.join(KEYS_DIR, "private.pem"), privateKey, { mode: 0o600 });
-  fs.writeFileSync(path.join(KEYS_DIR, "public.pem"),  publicKey);
+  fs.writeFileSync(path.join(KEYS_DIR, "public.pem"), publicKey);
   console.log("[KeyManager] RSA-2048 key pair generated and saved");
   return { privateKey, publicKey };
 }
@@ -42,16 +42,16 @@ function loadKeys() {
   if (_privateKey && _publicKey) return { privateKey: _privateKey, publicKey: _publicKey };
 
   const privPath = path.join(KEYS_DIR, "private.pem");
-  const pubPath  = path.join(KEYS_DIR, "public.pem");
+  const pubPath = path.join(KEYS_DIR, "public.pem");
 
   if (fs.existsSync(privPath) && fs.existsSync(pubPath)) {
     _privateKey = fs.readFileSync(privPath, "utf8");
-    _publicKey  = fs.readFileSync(pubPath,  "utf8");
+    _publicKey = fs.readFileSync(pubPath, "utf8");
     console.log("[KeyManager] RSA keys loaded from disk");
   } else {
     const generated = generateAndSaveRSAKeys();
     _privateKey = generated.privateKey;
-    _publicKey  = generated.publicKey;
+    _publicKey = generated.publicKey;
   }
   return { privateKey: _privateKey, publicKey: _publicKey };
 }

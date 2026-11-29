@@ -47,9 +47,10 @@ async def get_route_via_graph(village: str, hospital: str) -> dict:
 
     query = """
     MATCH path = shortestPath(
-        (v:Village {name: $village})-[:NEAREST_STATION|CONNECTS_TO*..5]->(h:Hospital)
+        (v:Village)-[:NEAREST_STATION|CONNECTS_TO|NEAR_HOSPITAL*..8]->(h:Hospital)
     )
-    WHERE h.name CONTAINS $hospital
+    WHERE toLower(v.name) = toLower($village)
+      AND toLower(h.name) CONTAINS toLower($hospital)
     RETURN
         [node in nodes(path) | node.name]  AS stops,
         [rel  in rels(path)  | type(rel)]  AS connections,
@@ -83,7 +84,7 @@ async def find_nearest_accommodation(hospital: str, max_distance_km: float = 2.0
 
     query = """
     MATCH (h:Hospital)-[r:HAS_NGO_BED]->(a:Accommodation)
-    WHERE h.name CONTAINS $hospital
+    WHERE toLower(h.name) CONTAINS toLower($hospital)
       AND r.distance_km <= $max_dist
     RETURN
         a.name        AS name,
@@ -113,7 +114,8 @@ async def get_village_info(village_name: str) -> dict:
         return {"name": village_name, "district": "Unknown", "state": "Maharashtra"}
 
     query = """
-    MATCH (v:Village {name: $name})
+    MATCH (v:Village)
+    WHERE toLower(v.name) = toLower($name)
     RETURN v.name AS name, v.block AS block,
            v.district AS district, v.state AS state,
            v.population AS population

@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const qrcode = require('qrcode');
 const { FastPass } = require('../models/Itinerary');
 const { authMiddleware, requireRole } = require('../middleware/authMiddleware');
@@ -34,6 +35,9 @@ router.post('/verify', authMiddleware, requireRole(['admin', 'doctor']), verifyF
 /* ── GET /api/fastpass/:id/qr ── Returns QR as data URL ── */
 router.get('/:id/qr', authMiddleware, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Fast Pass ID' });
+    }
     const fastPass = await FastPass.findOne({ _id: req.params.id, userId: req.user._id });
     if (!fastPass) return res.status(404).json({ message: 'Fast Pass not found' });
 

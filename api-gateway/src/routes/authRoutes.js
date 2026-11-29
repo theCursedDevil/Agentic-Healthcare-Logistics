@@ -141,6 +141,7 @@ router.put('/profile', authMiddleware, async (req, res) => {
     const allowed = ['firstName', 'lastName', 'phone', 'language'];
     const updates = {};
     allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
+    if (Object.keys(updates).length > 0) updates.profileComplete = true;
 
     const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true, runValidators: true });
     res.json({ user });

@@ -84,6 +84,11 @@ const errorHandler = (err, req, res, next) => {
     return res.status(400).json({ message: messages[0] });
   }
 
+  // Invalid ObjectId
+  if (err.name === 'CastError') {
+    return res.status(400).json({ message: 'Invalid ID format' });
+  }
+
   // Mongoose duplicate key
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue)[0];

@@ -3,9 +3,10 @@ Accommodation Agent — LangGraph node
 Finds verified Dharamshalas, NGO shelters, and guest houses near the hospital.
 Queries MongoDB first, falls back to curated data.
 """
-from motor.motor_asyncio import AsyncIOMotorClient
+import re
 from loguru import logger
 from app.graph.state_schema import PatientJourneyState, AccommodationOption
+from app.graph.checkpointer import get_mongo_client
 from config import get_settings
 
 settings = get_settings()
@@ -13,14 +14,12 @@ settings = get_settings()
 
 async def _query_mongo(hospital: str) -> list[AccommodationOption]:
     try:
-        client = AsyncIOMotorClient(settings.MONGO_URI, serverSelectionTimeoutMS=3000)
-        db     = client[settings.MONGO_DB_NAME]
+        db = get_mongo_client()[settings.MONGO_DB_NAME]
         cursor = db.accommodations.find(
-            {"nearby_hospitals": {"$regex": hospital, "$options": "i"}, "verified": True},
+            {"nearby_hospitals": {"$regex": re.escape(hospital), "$options": "i"}, "verified": True},
             {"_id": 0},
         ).limit(5)
         docs = await cursor.to_list(length=5)
-        client.close()
         for idx, doc in enumerate(docs, start=1):
             doc.setdefault("id", idx)
             if "distance" not in doc and "distance_km" in doc:
