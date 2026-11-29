@@ -3,7 +3,7 @@
  * Usage: node runAllSeeds.js
  *    OR: MONGO_URI=mongodb://... node runAllSeeds.js
  */
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const path = require('path');
 
 const scripts = [
@@ -21,7 +21,7 @@ for (const script of scripts) {
   const filePath = path.join(__dirname, script);
   console.log(`▶ Running ${script}...`);
   try {
-    execSync(`node ${filePath}`, { env, stdio: 'inherit' });
+    execFileSync(process.execPath, [filePath], { env, stdio: 'inherit' });
     console.log();
   } catch (err) {
     console.error(`✗ Failed: ${script}`);
