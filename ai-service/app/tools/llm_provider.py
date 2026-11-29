@@ -113,25 +113,58 @@ def _strip_code_fences(raw: str) -> str:
     return text
 
 
+_GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b"
+
+
+def _parse_structured_result(schema_cls: Type[T], result) -> T | None:
+    if isinstance(result, schema_cls):
+        return result
+    if isinstance(result, dict):
+        return schema_cls.model_validate(result)
+    return None
+
+
+async def _invoke_once(schema_cls: Type[T], llm: ChatOpenAI, provider: str, messages: list) -> T:
+    try:
+        structured_llm = llm.with_structured_output(schema_cls)
+        result = await structured_llm.ainvoke(messages)
+        parsed = _parse_structured_result(schema_cls, result)
+        if parsed is not None:
+            return parsed
+    except Exception as structured_err:
+        if "model_not_found" in str(structured_err):
+            raise
+        logger.debug(f"{provider} structured_output failed ({structured_err}), trying JSON parse")
+    raw_resp = await llm.ainvoke(messages)
+    cleaned = _strip_code_fences(str(raw_resp.content))
+    return schema_cls.model_validate_json(cleaned)
+
+
 async def invoke_structured(schema_cls: Type[T], messages: list) -> tuple[T | None, str | None]:
     """
     Invoke LLM candidates in order with Pydantic structured output,
     falling back to raw JSON parsing for local Ollama models that lack tool-calling.
     Returns (parsed_model, provider_used) or (None, None) if all fail.
     """
+    s = get_settings()
     for provider, llm in get_llm_candidates():
         try:
-            structured_llm = llm.with_structured_output(schema_cls)
-            result = await structured_llm.ainvoke(messages)
-            if isinstance(result, schema_cls):
-                return result, provider
-        except Exception as structured_err:
-            logger.debug(f"{provider} structured_output failed ({structured_err}), trying JSON parse")
-            try:
-                raw_resp = await llm.ainvoke(messages)
-                cleaned = _strip_code_fences(str(raw_resp.content))
-                return schema_cls.model_validate_json(cleaned), provider
-            except Exception as raw_err:
-                logger.warning(f"{provider} LLM invocation failed: {raw_err}")
-                continue
+            return await _invoke_once(schema_cls, llm, provider, messages), provider
+        except Exception as err:
+            if provider == "groq" and "model_not_found" in str(err) and llm.model_name != _GROQ_FALLBACK_MODEL:
+                try:
+                    fallback_llm = ChatOpenAI(
+                        model=_GROQ_FALLBACK_MODEL,
+                        temperature=s.LLM_TEMPERATURE,
+                        api_key=s.GROQ_API_KEY,
+                        base_url=s.GROQ_BASE_URL,
+                        timeout=15.0,
+                        max_retries=1,
+                    )
+                    return await _invoke_once(schema_cls, fallback_llm, provider, messages), provider
+                except Exception as fallback_err:
+                    logger.warning(f"{provider} fallback model failed: {fallback_err}")
+                    continue
+            logger.warning(f"{provider} LLM invocation failed: {err}")
+            continue
     return None, None

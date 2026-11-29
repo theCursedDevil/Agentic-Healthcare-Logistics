@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # Groq API (OpenAI-compatible)
     GROQ_API_KEY: Optional[str] = None
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     GROQ_WHISPER_MODEL: str = "whisper-large-v3-turbo"
 
     # Ollama Local LLM (OpenAI-compatible)
