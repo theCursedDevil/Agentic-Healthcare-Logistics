@@ -21,12 +21,14 @@ install:
 	cd ai-service && pip install -r requirements.txt
 
 dev:
+	@cp -n .env.example .env 2>/dev/null || true
 	@cp -n api-gateway/.env.example api-gateway/.env 2>/dev/null || true
 	@cp -n security-service/.env.example security-service/.env 2>/dev/null || true
 	@cp -n ai-service/.env.example ai-service/.env 2>/dev/null || true
 	docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 prod:
+	@cp -n .env.example .env 2>/dev/null || true
 	docker-compose up --build -d
 	@echo "Services running:"
 	@echo "  Frontend:         http://localhost:3000"
@@ -38,7 +40,7 @@ prod:
 
 seed:
 	@echo "Seeding MongoDB with demo data..."
-	cd database/mongodb/seeds && node mockPatients.js
+	cd database/mongodb/seeds && node runAllSeeds.js
 
 neo4j:
 	@echo "Loading Neo4j graph..."

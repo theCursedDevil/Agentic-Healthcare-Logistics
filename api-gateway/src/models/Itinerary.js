@@ -80,8 +80,8 @@ const fastPassSchema = new mongoose.Schema({
   signature: {
     type: String, // RSA-2048 signature of payload
   },
-  signedPayload: {
-    type: mongoose.Schema.Types.Mixed, // Exact payload signed by security-service
+  signedPayloadJson: {
+    type: String, // Canonical JSON string signed by security-service
   },
   hospitalName: { type: String },
   patientName:  { type: String },
@@ -121,7 +121,7 @@ const auditLogSchema = new mongoose.Schema({
 });
 
 // immutable audit log – no updates
-auditLogSchema.pre('findOneAndUpdate', function() {
+auditLogSchema.pre(['updateOne', 'findOneAndUpdate', 'updateMany'], function() {
   throw new Error('AuditLog is immutable');
 });
 

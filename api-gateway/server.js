@@ -11,6 +11,7 @@ const agentRoutes      = require('./src/routes/agentRoutes');
 const fastPassRoutes   = require('./src/routes/fastPassRoutes');
 
 const { validateEnv } = require('./src/config/env');
+const { connectDB, disconnectDB } = require('./src/config/db');
 const { authMiddleware } = require('./src/middleware/authMiddleware');
 const { requestLogger, generalLimiter, authLimiter, agentLimiter, errorHandler, notFound, logger } = require('./src/middleware/utils');
 const { initWebSocket } = require('./src/services/websocketService');
@@ -20,6 +21,7 @@ validateEnv();
 /* ── App setup ─────────────────────────────────────────────────────── */
 const app = express();
 const server = http.createServer(app);
+app.set('trust proxy', 1);
 
 /* ── Security headers ── */
 app.use(helmet({
@@ -65,19 +67,6 @@ app.post('/api/voice/transcribe', agentLimiter, authMiddleware, agentRoutes.prox
 app.use(notFound);
 app.use(errorHandler);
 
-/* ── MongoDB connection ─────────────────────────────────────────────── */
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/healthcare', {
-      serverSelectionTimeoutMS: 5000,
-    });
-    logger.info(`MongoDB connected: ${conn.connection.host}`);
-  } catch (err) {
-    logger.error('MongoDB connection failed:', err.message);
-    process.exit(1);
-  }
-};
-
 /* ── Start server ───────────────────────────────────────────────────── */
 const PORT = process.env.PORT || 5000;
 
@@ -100,8 +89,8 @@ if (require.main === module) {
 /* ── Graceful shutdown ── */
 process.on('SIGTERM', async () => {
   logger.info('SIGTERM received — shutting down gracefully');
-  server.close(() => {
-    mongoose.connection.close();
+  server.close(async () => {
+    await disconnectDB();
     logger.info('Server closed');
     process.exit(0);
   });

@@ -1,23 +1,77 @@
 import { useState, useRef, useCallback } from "react";
 import toast from "react-hot-toast";
+import { API } from "../context/AuthContext";
 
 /**
  * useVoice — wraps Web Speech API for voice input.
- * Falls back to uploading audio blob to /api/voice/transcribe.
+ * Falls back to recording audio and uploading to /api/voice/transcribe (Groq/OpenAI Whisper).
  */
 export function useVoice({ language = "en-IN", onResult } = {}) {
   const [listening, setListening]   = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError]           = useState(null);
   const recogRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const chunksRef = useRef([]);
+
+  const startMediaFallback = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === "undefined") {
+      toast.error("Voice input is not supported in this browser.");
+      setError("unsupported");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new window.MediaRecorder(stream);
+      chunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setListening(false);
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        if (!blob.size) return;
+
+        const formData = new FormData();
+        formData.append("audio", blob, "audio.webm");
+        formData.append("language_hint", language);
+
+        try {
+          const { data } = await API.post("/voice/transcribe", formData, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          if (data?.transcript) {
+            setTranscript(data.transcript);
+            onResult?.(data.transcript);
+          } else {
+            toast.error("No speech detected.");
+          }
+        } catch {
+          setError("transcription_failed");
+          toast.error("Voice transcription unavailable.");
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setListening(true);
+      setError(null);
+    } catch {
+      setError("permission_denied");
+      toast.error("Microphone permission denied.");
+    }
+  }, [language, onResult]);
 
   const startListening = useCallback(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      toast.error("Voice input not supported in this browser.");
-      setError("unsupported");
+      startMediaFallback();
       return;
     }
 
@@ -48,10 +102,13 @@ export function useVoice({ language = "en-IN", onResult } = {}) {
 
     recogRef.current = recognition;
     recognition.start();
-  }, [language, onResult]);
+  }, [language, onResult, startMediaFallback]);
 
   const stopListening = useCallback(() => {
     recogRef.current?.stop();
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
     setListening(false);
   }, []);
 

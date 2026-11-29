@@ -97,10 +97,18 @@ router.post('/transport', authMiddleware, async (req, res) => {
 /* ── POST /api/agents/accommodation ── Accommodation Agent ── */
 router.post('/accommodation', authMiddleware, async (req, res) => {
   try {
-    emitAgentStatus(req.user._id, 'accommodation', 'running', `Finding stays near ${req.body.hospital || 'hospital'}`);
+    const hospital = req.body.hospital || req.body.toHospital;
+    if (!hospital) {
+      return res.status(400).json({ message: 'hospital is required' });
+    }
+    emitAgentStatus(req.user._id, 'accommodation', 'running', `Finding stays near ${hospital}`);
     let data;
     try {
-      data = await proxyToAI('/agents/accommodation', req.body, req);
+      data = await proxyToAI('/agents/accommodation', {
+        hospital,
+        appointment_date: req.body.appointmentDate || req.body.appointment_date || '',
+        patients_count: req.body.patientsCount || req.body.patients_count || 1,
+      }, req);
       emitAgentStatus(req.user._id, 'accommodation', 'done', 'Verified stays retrieved');
     } catch {
       const { hospital } = req.body;
@@ -126,7 +134,20 @@ router.post('/triage', authMiddleware, async (req, res) => {
     emitAgentStatus(req.user._id, 'triage', 'running', 'Reviewing symptoms');
     let data;
     try {
-      data = await proxyToAI('/agents/triage', req.body, req);
+      const aiRes = await proxyToAI('/agents/triage', {
+        patient_id: req.body.patient_id || req.user._id.toString(),
+        patient_name: req.body.patient_name || `${req.user.firstName} ${req.user.lastName}`,
+        symptoms: req.body.symptoms || '',
+        special_needs: req.body.special_needs || req.body.specialNeeds || '',
+        language: req.body.language || 'en-IN',
+      }, req);
+      const t = aiRes?.triage || aiRes || {};
+      data = {
+        severity: t.severity || 'moderate',
+        recommendedDepartment: t.recommendedDepartment || t.recommended_department || 'General Medicine',
+        urgency: t.urgency || 'Within 48 hours',
+        notes: t.notes || '',
+      };
       emitAgentStatus(req.user._id, 'triage', 'done', 'Triage complete');
     } catch {
       data = {
@@ -148,7 +169,10 @@ router.get('/status', authMiddleware, async (req, res) => {
   try {
     let data;
     try {
-      data = await axios.get(`${AI_SERVICE_URL}/agents/status`, { timeout: 5000 });
+      data = await axios.get(`${AI_SERVICE_URL}/agents/status`, {
+        timeout: 5000,
+        headers: internalHeaders(req),
+      });
       res.json(data.data);
     } catch {
       // Return all-idle if AI service down

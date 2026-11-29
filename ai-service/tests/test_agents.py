@@ -8,7 +8,10 @@ import asyncio
 # ── Triage Agent tests ─────────────────────────────────────────────
 class TestTriageAgent:
     @pytest.mark.asyncio
-    async def test_triage_fallback_severe(self):
+    async def test_triage_fallback_severe(self, monkeypatch):
+        from config import get_settings
+        monkeypatch.setenv("LLM_PROVIDER", "none")
+        get_settings.cache_clear()
         from app.agents.triage_agent import _run_triage
         state = {
             "patient_id": "test-001", "patient_name": "Test Patient",
@@ -24,11 +27,15 @@ class TestTriageAgent:
             "messages": [], "itinerary_id": None, "fast_pass_token": None, "status": "running",
         }
         result = await _run_triage(state)
+        get_settings.cache_clear()
         assert result["severity"] in ["severe", "critical"]
         assert result["recommended_department"] != ""
 
     @pytest.mark.asyncio
-    async def test_triage_fallback_mild(self):
+    async def test_triage_fallback_mild(self, monkeypatch):
+        from config import get_settings
+        monkeypatch.setenv("LLM_PROVIDER", "none")
+        get_settings.cache_clear()
         from app.agents.triage_agent import _run_triage
         state = {
             "patient_id": "test-002", "patient_name": "Test Patient",
@@ -44,6 +51,7 @@ class TestTriageAgent:
             "messages": [], "itinerary_id": None, "fast_pass_token": None, "status": "running",
         }
         result = await _run_triage(state)
+        get_settings.cache_clear()
         assert result["severity"] in ["mild", "moderate"]
 
 

@@ -3,8 +3,7 @@ Travel Agent — finds cheapest/fastest transport options.
 Queries Indian Railways mock API + Neo4j Village-Station graph.
 """
 from app.graph.state_schema import PatientJourneyState, TransportOption
-from app.tools.maps_tool import get_distance_km
-from app.tools.neo4j_tool import get_route_via_graph
+from app.tools.maps_tool import resolve_route_distance_km
 from app.tools.train_api_tool import search_trains
 from app.agents.scam_detector_agent import _standard_fare, SCAM_THRESHOLD
 from config import get_settings
@@ -35,10 +34,7 @@ async def _find_transport(state: PatientJourneyState) -> list[TransportOption]:
     to_h   = state["to_hospital"]
     date   = state["appointment_date"]
 
-    # Try Neo4j spatial graph first, fall back to Maps distance table
-    graph_route = await get_route_via_graph(from_v, to_h)
-    graph_km = graph_route.get("total_km") if graph_route.get("source") == "neo4j" else None
-    dist_km = float(graph_km) if graph_km and graph_km > 0 else await get_distance_km(from_v, to_h)
+    dist_km = await resolve_route_distance_km(from_v, to_h)
 
     # Fetch trains
     trains = await search_trains(from_v, to_h, date)

@@ -10,6 +10,17 @@ const KEYS_DIR = path.join(__dirname, "../../keys");
 let _privateKey = null;
 let _publicKey  = null;
 
+function canonicalStringify(value) {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalStringify).join(",")}]`;
+  }
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalStringify(value[k])}`).join(",")}}`;
+}
+
 function ensureKeysDir() {
   if (!fs.existsSync(KEYS_DIR)) fs.mkdirSync(KEYS_DIR, { recursive: true });
 }
@@ -48,14 +59,14 @@ function loadKeys() {
 function signPayload(payload) {
   const { privateKey } = loadKeys();
   const sign = crypto.createSign("RSA-SHA256");
-  sign.update(typeof payload === "string" ? payload : JSON.stringify(payload));
+  sign.update(typeof payload === "string" ? payload : canonicalStringify(payload));
   return sign.sign(privateKey, "base64");
 }
 
 function verifySignature(payload, signatureBase64) {
   const { publicKey } = loadKeys();
   const verify = crypto.createVerify("RSA-SHA256");
-  verify.update(typeof payload === "string" ? payload : JSON.stringify(payload));
+  verify.update(typeof payload === "string" ? payload : canonicalStringify(payload));
   return verify.verify(publicKey, signatureBase64, "base64");
 }
 
@@ -64,4 +75,4 @@ function getPublicKeyPem() {
   return publicKey;
 }
 
-module.exports = { loadKeys, signPayload, verifySignature, getPublicKeyPem };
+module.exports = { loadKeys, signPayload, verifySignature, getPublicKeyPem, canonicalStringify };

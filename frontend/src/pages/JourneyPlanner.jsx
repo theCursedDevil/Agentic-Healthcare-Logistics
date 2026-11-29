@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useVoice } from '../hooks/useVoice';
 import { LANGUAGES as ALL_LANGUAGES, getPlannerCopy } from '../utils/languageMap';
+import { formatINR } from '../utils/fareCalculator';
 import OfflineBanner from '../components/OfflineBanner';
 import toast from 'react-hot-toast';
 
@@ -673,7 +674,7 @@ export default function JourneyPlanner() {
                       Estimated Trip Total ({selectedTransport.name} + {selectedAccom.name})
                     </span>
                     <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', color: 'var(--teal-hover)' }}>
-                      ₹{(Number(selectedTransport.fare) || 0) + Number(selectedAccom.price ?? selectedAccom.price_per_night ?? 0)}
+                      {formatINR((Number(selectedTransport.fare) || 0) + Number(selectedAccom.price ?? selectedAccom.price_per_night ?? 0))}
                     </strong>
                   </div>
                 )}

@@ -8,7 +8,7 @@ Flags options exceeding SCAM_THRESHOLD (default 25% above standard).
 """
 from loguru import logger
 from app.graph.state_schema import PatientJourneyState, TransportOption
-from app.tools.maps_tool import get_distance_km
+from app.tools.maps_tool import resolve_route_distance_km
 
 # Standard INR per km — Indian government reference rates
 STANDARD_RATE_PER_KM = {
@@ -61,7 +61,7 @@ async def scam_detector_node(state: PatientJourneyState) -> PatientJourneyState:
         return state
 
     try:
-        distance_km = await get_distance_km(state["from_village"], state["to_hospital"])
+        distance_km = await resolve_route_distance_km(state["from_village"], state["to_hospital"])
         logger.info(f"[{state['job_id']}] Route distance: {distance_km:.1f} km")
 
         flags = []

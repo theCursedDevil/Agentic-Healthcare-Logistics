@@ -28,18 +28,18 @@
 ```
 Agentic-Healthcare-Logistics/
 ├── frontend/                   React 18 — responsive patient UI
-│   ├── public/index.html
+│   ├── public/
+│   │   ├── index.html
+│   │   └── favicon.svg
 │   └── src/
 │       ├── components/
-│       │   └── Sidebar.jsx         Responsive nav (desktop / tablet / mobile)
+│       │   ├── Sidebar.jsx         Responsive nav (desktop / tablet / mobile)
+│       │   └── OfflineBanner.jsx   Preview/offline indicator
 │       ├── context/
 │       │   ├── AuthContext.jsx      JWT auth + Axios instance
-│       │   ├── AgentStatusContext.jsx  WebSocket live agent feed
-│       │   └── PatientContext.jsx   Shared patient state
+│       │   └── AgentStatusContext.jsx  WebSocket live agent feed
 │       ├── hooks/
-│       │   ├── useVoice.js          Web Speech API wrapper
-│       │   ├── useWebSocket.js      Auto-reconnecting WebSocket
-│       │   └── useTimerQuery.js     Polling hook for job status
+│       │   └── useVoice.js          Web Speech API + Whisper fallback
 │       ├── pages/
 │       │   ├── Login.jsx            Login + Register (two-panel)
 │       │   ├── Onboarding.jsx       First-time welcome
@@ -47,11 +47,12 @@ Agentic-Healthcare-Logistics/
 │       │   ├── JourneyPlanner.jsx   4-step AI journey wizard (voice → Fast Pass)
 │       │   ├── HospitalEntry.jsx    Fast Pass QR with countdown timer
 │       │   ├── Itineraries.jsx      Filterable itinerary list
-│       │   └── AgentMonitor.jsx     Real-time LangGraph agent grid
+│       │   ├── AgentMonitor.jsx     Real-time LangGraph agent grid
+│       │   └── Scanner.jsx          Doctor/admin Fast Pass gate scanner
 │       ├── utils/
-│       │   ├── languageMap.js       6 Indian languages (BCP-47 codes)
-│       │   └── fareCalculator.js    Scam detection math
-│       └── styles/globals.css       CSS variables, fonts, animations
+│       │   ├── languageMap.js       Multilingual UI copy + BCP-47 codes
+│       │   └── fareCalculator.js    Scam detection & INR formatting
+│       └── styles/globals.css       Clean light clinical design tokens
 │
 ├── api-gateway/                Node.js + Express — central routing + WebSocket
 │   ├── server.js               App entry point (HTTP + WebSocket)
@@ -93,7 +94,8 @@ Agentic-Healthcare-Logistics/
 │       │   ├── voice_router.py     /voice/transcribe (Whisper)
 │       │   └── health_router.py    /health + /health/detailed
 │       └── tools/
-│           ├── maps_tool.py        Distance calculation (Google Maps / fallback)
+│           ├── llm_provider.py     Groq API + local Ollama + structured output
+│           ├── maps_tool.py        Distance calculation (Neo4j / table fallback)
 │           ├── train_api_tool.py   IRCTC train search (mock + real)
 │           ├── voice_tool.py       Whisper transcription + language detection
 │           ├── hospital_tool.py    Hospital metadata + OPD availability
@@ -288,7 +290,7 @@ All agents are LangGraph nodes in a sequential, stateful, resumable pipeline.
 ```
 Patient speaks
     ↓
-① Triage Agent     — GPT-4o symptom screening → urgency + department
+① Triage Agent     — Groq / Ollama symptom screening → urgency + department
     ↓
 ② Travel Agent     — IRCTC + Neo4j graph → cheapest train/bus route
     ↓
@@ -303,7 +305,7 @@ Fast Pass QR issued → MongoDB audit log created
 
 ### Agent fallbacks
 
-Every agent has a rule-based fallback that activates if OpenAI is unavailable — the platform works fully without an API key, just with simpler logic.
+Every agent has a rule-based fallback that activates if Groq and Ollama are unavailable — the platform works fully without an API key, just with simpler logic.
 
 ### Accessing the AI service
 
@@ -319,7 +321,7 @@ Key endpoints:
 | POST | `/agents/accommodation` | Accommodation agent only |
 | POST | `/agents/triage` | Triage agent only |
 | POST | `/voice/transcribe` | Upload audio → Whisper transcript |
-| GET | `/health/detailed` | MongoDB + Neo4j + OpenAI status |
+| GET | `/health/detailed` | MongoDB + Neo4j + LLM provider status |
 
 ---
 
@@ -329,7 +331,7 @@ Key endpoints:
 
 | Method | Endpoint | Auth | Body | Description |
 |--------|----------|------|------|-------------|
-| POST | `/api/auth/register` | — | `{firstName, lastName, email, password, role}` | Create account → JWT |
+| POST | `/api/auth/register` | — | `{firstName, lastName, email, password, phone}` | Create patient account → JWT |
 | POST | `/api/auth/login` | — | `{email, password}` | Sign in → JWT |
 | GET | `/api/auth/me` | JWT | — | Current user profile |
 | PUT | `/api/auth/profile` | JWT | `{firstName, lastName, phone, language}` | Update profile |
@@ -364,7 +366,7 @@ Key endpoints:
 |--------|----------|------|-------------|
 | GET | `/api/fastpass` | JWT | All user's Fast Passes |
 | GET | `/api/fastpass/:id/qr` | JWT | Get QR code as base64 data URL |
-| POST | `/api/itineraries/fastpass/verify` | JWT (doctor/admin) | Hospital scanner verification |
+| POST | `/api/fastpass/verify` | JWT (doctor/admin) | Hospital scanner verification (also aliased at `/api/itineraries/fastpass/verify`) |
 
 ### Agents — `/api/agents`
 
@@ -413,7 +415,7 @@ Key endpoints:
 (Hospital)-[:HAS_NGO_BED    {distance_km}]→ (Accommodation)
 ```
 
-**Seeded:** 8 villages · 11 stations · 6 hospitals · 4 accommodations (all Maharashtra)
+**Seeded:** 8 villages · 11 stations · 6 hospitals · 4 Neo4j accommodations + 12 MongoDB accommodations (Maharashtra)
 
 ### Seeding
 
@@ -515,7 +517,7 @@ Located at `.github/workflows/ci.yml`. Triggers on push to `main`/`develop` and 
 | **System Architect** | Backend & DevOps | Microservice architecture, Node.js API Gateway, Jenkins CI/CD, Nginx reverse proxy, environment config |
 | **AI & Data Science Lead** | Logic & Optimisation | LangGraph multi-agent workflow, Python FastAPI, Neo4j graph design, patient routing algorithms, scam detection |
 | **Security & Cloud Engineer** | Identity & Compliance | AES-256 PII encryption, Aadhaar/Aadhar identity, RSA QR token generation, JWT middleware, immutable audit log |
-| **Frontend & Product Lead** | UI/UX & Agile | React.js accessible UI, OpenAI Whisper voice, Bhashini multilingual, WebSocket streaming, Agile coordination |
+| **Frontend & Product Lead** | UI/UX & Agile | React.js accessible UI, Web Speech + Whisper voice, multilingual UI, WebSocket streaming, Agile coordination |
 
 ---
 
@@ -573,9 +575,13 @@ cd database && python seed_graph.py
 ```
 
 ### AI agents return fallback data (not LLM responses)
-This is expected when `OPENAI_API_KEY` is not set. The agents use rule-based fallbacks. To enable LLM mode, add your key to `ai-service/.env`:
+This is expected when neither `GROQ_API_KEY` nor a running Ollama instance is configured. The agents use rule-based fallbacks. To enable LLM mode, configure Groq or Ollama in `ai-service/.env`:
 ```
-OPENAI_API_KEY=sk-your-key-here
+LLM_PROVIDER=auto
+GROQ_API_KEY=gsk_your-key-here
+# or local Ollama:
+OLLAMA_BASE_URL=http://localhost:11434/v1
+OLLAMA_MODEL=llama3.2
 ```
 
 ### Port already in use

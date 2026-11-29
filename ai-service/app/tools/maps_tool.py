@@ -60,6 +60,19 @@ async def get_distance_km(origin: str, destination: str) -> float:
     return 300.0
 
 
+async def resolve_route_distance_km(origin: str, destination: str) -> float:
+    """Resolve distance via Neo4j spatial graph first, falling back to get_distance_km."""
+    try:
+        from app.tools.neo4j_tool import get_route_via_graph
+        graph_route = await get_route_via_graph(origin, destination)
+        graph_km = graph_route.get("total_km") if graph_route.get("source") == "neo4j" else None
+        if graph_km and float(graph_km) > 0:
+            return float(graph_km)
+    except Exception as e:
+        logger.debug(f"Neo4j distance lookup skipped: {e}")
+    return await get_distance_km(origin, destination)
+
+
 async def get_nearest_railway_station(village: str) -> dict:
     """
     Returns nearest railway station to a village.

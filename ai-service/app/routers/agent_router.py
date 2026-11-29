@@ -279,20 +279,26 @@ async def hospital_info(req: HospitalRequest):
 @router.get("/status")
 async def agent_status():
     """Return real-time status of all agents (for dashboard)."""
-    running_jobs = [
-        jid for jid, s in _job_status.items() if s.get("status") == "running"
-    ]
+    active_count = len([jid for jid, s in _job_status.items() if s.get("status") == "running"])
+    total_count = len(_job_status)
+    try:
+        db = get_mongo_client()[settings.MONGO_DB_NAME]
+        active_count = await db["agent_jobs"].count_documents({"status": "running"})
+        total_count = await db["agent_jobs"].count_documents({})
+    except Exception:
+        pass
+    state_label = "running" if active_count > 0 else "idle"
     return {
         "agents": {
-            "triage":        "running" if running_jobs else "idle",
-            "travel":        "running" if running_jobs else "idle",
-            "accommodation": "running" if running_jobs else "idle",
-            "scam_detector": "running" if running_jobs else "idle",
-            "security":      "running" if running_jobs else "idle",
-            "orchestrator":  "running" if running_jobs else "idle",
+            "triage":        state_label,
+            "travel":        state_label,
+            "accommodation": state_label,
+            "scam_detector": state_label,
+            "security":      state_label,
+            "orchestrator":  state_label,
         },
-        "active_jobs":    len(running_jobs),
-        "total_jobs":     len(_job_status),
+        "active_jobs":    active_count,
+        "total_jobs":     total_count,
         "ai_service_health": "ok",
     }
 

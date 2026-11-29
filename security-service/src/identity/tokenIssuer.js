@@ -3,12 +3,12 @@
  * Generates cryptographically signed single-use QR tokens.
  */
 const { v4: uuidv4 } = require("uuid");
-const { signPayload } = require("../vault/keyManager");
+const { signPayload, canonicalStringify } = require("../vault/keyManager");
 
 /**
  * Issue a new Fast Pass token.
  * @param {Object} params - patient, hospital, itinerary details
- * @returns {{ token, payload, signature, expiresAt }}
+ * @returns {{ token, payload, payloadString, signature, expiresAt, issuedAt }}
  */
 function issueToken({ patientId, patientName, hospitalName, itineraryId, appointmentDate, appointmentTime, ttlDays = 3 }) {
   const token     = `HC-${uuidv4().replace(/-/g, "").toUpperCase().slice(0, 20)}`;
@@ -22,9 +22,10 @@ function issueToken({ patientId, patientName, hospitalName, itineraryId, appoint
     expiresAt: expiresAt.toISOString(),
   };
 
-  const signature = signPayload(JSON.stringify(payload));
+  const payloadString = canonicalStringify(payload);
+  const signature = signPayload(payloadString);
 
-  return { token, payload, signature, expiresAt, issuedAt };
+  return { token, payload, payloadString, signature, expiresAt, issuedAt };
 }
 
 module.exports = { issueToken };

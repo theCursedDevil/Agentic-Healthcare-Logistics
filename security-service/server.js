@@ -31,10 +31,17 @@ app.use((req, res, next) => {
   next();
 });
 
-// ── Connect MongoDB ─────────────────────────────────────────────
-mongoose.connect(process.env.MONGO_URI || "mongodb://localhost:27017/healthcare")
-  .then(() => console.log("[SecurityService] MongoDB connected"))
-  .catch((e) => { console.error(e.message); process.exit(1); });
+// ── Connect MongoDB & Start ───────────────────────────────────────
+async function start() {
+  try {
+    await mongoose.connect(process.env.MONGO_URI || "mongodb://localhost:27017/healthcare");
+    console.log("[SecurityService] MongoDB connected");
+    app.listen(PORT, () => console.log(`[SecurityService] Running on port ${PORT}`));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+}
 
 // ── Routes ──────────────────────────────────────────────────────
 app.get("/health", (_, res) => res.json({ status: "ok", service: "security-service" }));
@@ -154,6 +161,6 @@ app.post("/vault/decrypt", async (req, res) => {
 });
 
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`[SecurityService] Running on port ${PORT}`));
+  start();
 }
 module.exports = app;

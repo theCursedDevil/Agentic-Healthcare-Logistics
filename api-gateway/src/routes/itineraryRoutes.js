@@ -41,11 +41,11 @@ async function verifyFastPassHandler(req, res) {
 
     // Verify RSA signature via security-service when signed
     const signatureToCheck = scannedSignature || fastPass.signature;
-    if (signatureToCheck && fastPass.signedPayload) {
+    if (signatureToCheck && fastPass.signedPayloadJson) {
       try {
         const secRes = await axios.post(
           `${SECURITY_SERVICE_URL}/token/validate`,
-          { payload: fastPass.signedPayload, signature: signatureToCheck },
+          { payload: fastPass.signedPayloadJson, signature: signatureToCheck },
           { timeout: 5000, headers: internalHeaders(req) }
         );
         if (!secRes.data?.valid) {
@@ -177,7 +177,8 @@ router.post('/', authMiddleware, async (req, res) => {
     let expiresAt = new Date(appointmentDate);
     expiresAt.setDate(expiresAt.getDate() + 1);
     let signature = null;
-    let signedPayload = null;
+    let signedPayloadJson = null;
+    let issuedAtIso = new Date().toISOString();
 
     // Issue RSA-2048 signed token via security-service
     try {
@@ -192,7 +193,8 @@ router.post('/', authMiddleware, async (req, res) => {
       if (secRes.data?.token) {
         token = secRes.data.token;
         signature = secRes.data.signature;
-        signedPayload = secRes.data.payload;
+        signedPayloadJson = secRes.data.payloadString || JSON.stringify(secRes.data.payload);
+        if (secRes.data.issuedAt) issuedAtIso = secRes.data.issuedAt;
         if (secRes.data.expiresAt) expiresAt = new Date(secRes.data.expiresAt);
       }
     } catch (err) {
@@ -206,7 +208,7 @@ router.post('/', authMiddleware, async (req, res) => {
       hospital: toHospital,
       patient: patientName,
       appointmentDate,
-      issuedAt: signedPayload?.issuedAt || new Date().toISOString(),
+      issuedAt: issuedAtIso,
     });
 
     const qrDataUrl = await qrcode.toDataURL(qrPayload, {
@@ -220,7 +222,7 @@ router.post('/', authMiddleware, async (req, res) => {
       itineraryId: itinerary._id,
       token,
       signature,
-      signedPayload,
+      signedPayloadJson,
       hospitalName: toHospital,
       patientName,
       appointmentDate: new Date(appointmentDate),
