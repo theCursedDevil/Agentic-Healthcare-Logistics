@@ -59,7 +59,8 @@ class TestTriageAgent:
 class TestScamDetector:
     def test_scam_flag_above_threshold(self):
         from app.agents.scam_detector_agent import _analyse, SCAM_THRESHOLD
-        option = {"id": 1, "name": "Private Cab", "type": "cab", "fare": 2000,
+        # Standard cab fare for 280 km = 14.0 * 280 + 50 = 3970 INR; 6000 is ~51.1% over
+        option = {"id": 1, "name": "Private Cab", "type": "cab", "fare": 6000,
                   "standard_fare": 0, "scam_warning": None}
         flag = _analyse(option, 280.0)
         assert flag is not None
@@ -169,4 +170,9 @@ class TestLLMProvider:
         assert get_active_provider_name() == "ollama"
         candidates = get_llm_candidates()
         assert [name for name, _ in candidates] == ["ollama"]
+
+        get_settings.cache_clear()
+        monkeypatch.setenv("LLM_PROVIDER", "none")
+        assert get_active_provider_name() == "rule-based"
+        assert get_llm_candidates() == []
         get_settings.cache_clear()

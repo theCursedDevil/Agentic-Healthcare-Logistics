@@ -14,11 +14,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # App source
 COPY . .
 
-# Logs dir
-RUN mkdir -p logs
-
-# Non-root user
-RUN useradd -m -u 1001 aiuser
+# Logs dir & non-root user
+RUN useradd -m -u 1001 aiuser && mkdir -p logs && chown -R aiuser:aiuser /app/logs
 USER aiuser
 
 EXPOSE 8000

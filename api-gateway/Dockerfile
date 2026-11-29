@@ -9,11 +9,8 @@ RUN npm ci --only=production
 # Copy source
 COPY . .
 
-# Create logs directory
-RUN mkdir -p logs
-
-# Non-root user
-RUN addgroup -g 1001 -S nodejs && adduser -S nodeuser -u 1001
+# Logs directory & non-root user
+RUN addgroup -g 1001 -S nodejs && adduser -S nodeuser -u 1001 && mkdir -p logs && chown -R nodeuser:nodejs /app/logs
 USER nodeuser
 
 EXPOSE 5000

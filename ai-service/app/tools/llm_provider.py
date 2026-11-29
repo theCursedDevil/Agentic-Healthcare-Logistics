@@ -93,7 +93,7 @@ def get_llm_candidates() -> list[tuple[str, ChatOpenAI]]:
         add_ollama()
     elif pref == "openai":
         add_openai()
-    else:
+    elif pref == "auto":
         add_groq()
         add_ollama()
         add_openai()
