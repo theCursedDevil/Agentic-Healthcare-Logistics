@@ -3,11 +3,92 @@ Maps Tool
 Estimates road distance between two Indian locations.
 Production: replace with Google Maps Distance Matrix API.
 """
+import math
 import httpx
 from loguru import logger
 from config import get_settings
 
 settings = get_settings()
+
+_ROUTE_DISTANCE_CACHE: dict[tuple[str, str], float] = {}
+_GEOCODE_CACHE: dict[str, tuple[float, float]] = {}
+
+KNOWN_COORDS: dict[str, tuple[float, float]] = {
+    "malegaon":               (20.5579, 74.5089),
+    "dhule":                  (20.9042, 74.7749),
+    "nandurbar":              (21.3702, 74.2400),
+    "nashik":                 (19.9975, 73.7898),
+    "jalgaon":                (21.0077, 75.5626),
+    "akola":                  (20.7002, 77.0082),
+    "amravati":               (20.9320, 77.7523),
+    "sindhudurg":             (16.3492, 73.5594),
+    "pune":                   (18.5204, 73.8567),
+    "aurangabad":             (19.8762, 75.3433),
+    "nagpur":                 (21.1458, 79.0882),
+    "aiims mumbai":           (19.1141, 72.8715),
+    "kem hospital":           (19.0014, 72.8411),
+    "nair hospital":          (18.9668, 72.8199),
+    "tata memorial hospital": (19.0046, 72.8414),
+    "sassoon hospital pune":  (18.5230, 73.8589),
+    "gmch nagpur":            (21.1355, 79.0821),
+}
+
+
+async def _geocode_place(client: httpx.AsyncClient, name: str) -> tuple[float, float] | None:
+    key = name.lower().strip()
+    if key in KNOWN_COORDS:
+        return KNOWN_COORDS[key]
+    if key in _GEOCODE_CACHE:
+        return _GEOCODE_CACHE[key]
+    resp = await client.get(
+        "https://nominatim.openstreetmap.org/search",
+        params={"q": f"{name}, India", "format": "json", "limit": 1},
+        headers={"User-Agent": "agentic-healthcare-logistics/1.0"},
+    )
+    if resp.status_code == 200:
+        data = resp.json()
+        if data:
+            coords = (float(data[0]["lat"]), float(data[0]["lon"]))
+            _GEOCODE_CACHE[key] = coords
+            return coords
+    return None
+
+
+async def _osrm_road_distance_km(origin: str, destination: str) -> float | None:
+    cache_key = (origin.lower().strip(), destination.lower().strip())
+    if cache_key in _ROUTE_DISTANCE_CACHE:
+        return _ROUTE_DISTANCE_CACHE[cache_key]
+
+    async with httpx.AsyncClient(timeout=2.5) as client:
+        orig_coords = await _geocode_place(client, origin)
+        dest_coords = await _geocode_place(client, destination)
+        if not orig_coords or not dest_coords:
+            return None
+
+        url = (
+            f"https://router.project-osrm.org/route/v1/driving/"
+            f"{orig_coords[1]},{orig_coords[0]};{dest_coords[1]},{dest_coords[0]}"
+        )
+        r = await client.get(url, params={"overview": "false"})
+        if r.status_code == 200:
+            routes = r.json().get("routes") or []
+            if routes and routes[0].get("distance"):
+                km = round(float(routes[0]["distance"]) / 1000.0, 1)
+                _ROUTE_DISTANCE_CACHE[cache_key] = km
+                return km
+
+        # Haversine road-factor fallback when coordinates resolve but OSRM fails
+        dlat = math.radians(dest_coords[0] - orig_coords[0])
+        dlng = math.radians(dest_coords[1] - orig_coords[1])
+        a = (
+            math.sin(dlat / 2) ** 2
+            + math.cos(math.radians(orig_coords[0]))
+            * math.cos(math.radians(dest_coords[0]))
+            * math.sin(dlng / 2) ** 2
+        )
+        km = round(2 * 6371.0 * math.atan2(math.sqrt(a), math.sqrt(1 - a)) * 1.18, 1)
+        _ROUTE_DISTANCE_CACHE[cache_key] = km
+        return km
 
 # Hardcoded distance table for common Maharashtra routes (km)
 KNOWN_DISTANCES: dict[tuple[str, str], float] = {
@@ -38,20 +119,11 @@ async def get_distance_km(origin: str, destination: str) -> float:
     if rev_key in KNOWN_DISTANCES:
         return KNOWN_DISTANCES[rev_key]
 
-    # Try Google Maps Distance Matrix API if key set
-    # (No API key needed for mock — just returns estimate)
+    # Try free OpenStreetMap Nominatim + OSRM road distance lookup
     try:
-        # Real call would be:
-        # async with httpx.AsyncClient() as client:
-        #     r = await client.get(
-        #         "https://maps.googleapis.com/maps/api/distancematrix/json",
-        #         params={"origins": origin, "destinations": destination,
-        #                 "key": settings.GOOGLE_MAPS_API_KEY, "units": "metric"}
-        #     )
-        #     data = r.json()
-        #     metres = data["rows"][0]["elements"][0]["distance"]["value"]
-        #     return metres / 1000
-        pass
+        osrm_km = await _osrm_road_distance_km(origin, destination)
+        if osrm_km and osrm_km > 0:
+            return osrm_km
     except Exception as e:
         logger.warning(f"Maps API failed: {e}")
 

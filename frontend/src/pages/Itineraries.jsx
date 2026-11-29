@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, MapPin, Train, Home, ArrowRight, Check, X } from 'lucide-react';
+import { Plus, Search, MapPin, Train, Home, ArrowRight, Check, X, Navigation } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import OfflineBanner from '../components/OfflineBanner';
+import RouteMap from '../components/RouteMap';
 import toast from 'react-hot-toast';
 
 const STATUS_STYLE = {
@@ -18,6 +19,7 @@ export default function Itineraries() {
   const [loading, setLoading] = useState(true);
   const [isDemo, setIsDemo] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
+  const [openMapId, setOpenMapId] = useState(null);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
 
@@ -182,10 +184,28 @@ export default function Itineraries() {
                     </div>
                   </div>
 
-                  {it.status === 'active' && (
-                    <Link to="/hospital-entry" className="btn btn-secondary" style={{ width: '100%', padding: '0.55rem' }}>
-                      View Fast Pass <ArrowRight size={15} />
-                    </Link>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setOpenMapId(prev => (prev === it._id ? null : it._id))}
+                      style={{ flex: 1, padding: '0.5rem', fontSize: '0.8rem' }}
+                    >
+                      <Navigation size={14} /> {openMapId === it._id ? 'Hide Map' : 'Map & Directions'}
+                    </button>
+                    {it.status === 'active' && (
+                      <Link to="/hospital-entry" className="btn btn-secondary" style={{ flex: 1, padding: '0.5rem', fontSize: '0.8rem' }}>
+                        Fast Pass <ArrowRight size={14} />
+                      </Link>
+                    )}
+                  </div>
+
+                  {openMapId === it._id && (
+                    <RouteMap
+                      fromLabel={it.fromVillage}
+                      toLabel={it.hospitalName || it.toHospital}
+                      height={190}
+                    />
                   )}
 
                   {canManage && (

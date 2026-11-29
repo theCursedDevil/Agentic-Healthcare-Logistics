@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { QrCode, ShieldCheck, Clock, ArrowRight } from 'lucide-react';
+import { QrCode, ShieldCheck, Clock, ArrowRight, Navigation, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import OfflineBanner from '../components/OfflineBanner';
 
@@ -352,6 +352,18 @@ export default function HospitalEntry() {
                     </span>
                   ))}
                 </div>
+
+                {selected.hospitalName && (
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.hospitalName)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-secondary"
+                    style={{ width: '100%', textDecoration: 'none' }}
+                  >
+                    <Navigation size={15} /> Get Directions to {selected.hospitalName} <ExternalLink size={14} />
+                  </a>
+                )}
               </div>
             </div>
           )}

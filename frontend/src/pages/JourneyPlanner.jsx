@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Star,
   MapPin,
+  LocateFixed,
   Sparkles,
   Stethoscope,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import { useVoice } from '../hooks/useVoice';
 import { LANGUAGES as ALL_LANGUAGES, getPlannerCopy } from '../utils/languageMap';
 import { formatINR } from '../utils/fareCalculator';
 import OfflineBanner from '../components/OfflineBanner';
+import RouteMap from '../components/RouteMap';
 import toast from 'react-hot-toast';
 
 const LANGUAGES = ALL_LANGUAGES.slice(0, 4).map(l => ({ code: l.code, label: l.nativeName }));
@@ -57,6 +59,48 @@ export default function JourneyPlanner() {
   const [accommodations, setAccommodations] = useState([]);
   const [selectedAccom, setSelectedAccom] = useState(null);
   const [itinerary, setItinerary] = useState(null);
+  const [originCoords, setOriginCoords] = useState(null);
+  const [locatingOrigin, setLocatingOrigin] = useState(false);
+
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error('Location is not supported by your browser.');
+      return;
+    }
+    setLocatingOrigin(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const coords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          label: 'Your current location',
+        };
+        setOriginCoords(coords);
+        let placeLabel = `${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}`;
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.lat}&lon=${coords.lng}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const addr = data?.address;
+            const city = addr?.city || addr?.town || addr?.village || addr?.county;
+            if (city) placeLabel = city;
+          }
+        } catch {
+          // Offline fallback keeps coordinate string
+        }
+        setForm(p => ({ ...p, fromVillage: placeLabel }));
+        setLocatingOrigin(false);
+        toast.success(`Location set to ${placeLabel}`);
+      },
+      () => {
+        setLocatingOrigin(false);
+        toast.error('Unable to access your GPS location.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
 
   const copy = getPlannerCopy(lang);
 
@@ -400,14 +444,31 @@ export default function JourneyPlanner() {
                 {/* Form Fields */}
                 <div className="form-2col">
                   <div>
-                    <label className="field-label" htmlFor="from-village">{copy.fromLabel}</label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                      <label className="field-label" htmlFor="from-village" style={{ marginBottom: 0 }}>{copy.fromLabel}</label>
+                      <button
+                        type="button"
+                        onClick={handleDetectLocation}
+                        disabled={locatingOrigin}
+                        style={{
+                          background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                          display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                          fontSize: '0.74rem', fontWeight: 600, color: 'var(--teal-hover)',
+                        }}
+                      >
+                        <LocateFixed size={12} /> {locatingOrigin ? 'Locating…' : 'Use GPS'}
+                      </button>
+                    </div>
                     <input
                       id="from-village"
                       className="field-input"
                       type="text"
                       placeholder="e.g., Malegaon"
                       value={form.fromVillage}
-                      onChange={e => setForm(p => ({ ...p, fromVillage: e.target.value }))}
+                      onChange={e => {
+                        setOriginCoords(null);
+                        setForm(p => ({ ...p, fromVillage: e.target.value }));
+                      }}
                     />
                   </div>
                   <div>
@@ -519,9 +580,18 @@ export default function JourneyPlanner() {
                 <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.25rem' }}>
                   Choose your transport
                 </h2>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1.25rem' }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginBottom: '1rem' }}>
                   {form.fromVillage} → {form.toHospital} · {new Date(form.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
+
+                <div style={{ marginBottom: '1.25rem' }}>
+                  <RouteMap
+                    fromLabel={form.fromVillage}
+                    toLabel={form.toHospital}
+                    initialOriginCoords={originCoords}
+                    height={210}
+                  />
+                </div>
 
                 <div className="options-grid">
                   {transportOptions.map(opt => {
@@ -728,6 +798,15 @@ export default function JourneyPlanner() {
                   <Link to="/hospital-entry" className="btn btn-primary">
                     Open Fast Pass QR <ArrowRight size={16} />
                   </Link>
+                </div>
+
+                <div style={{ marginTop: '1.5rem', textAlign: 'left' }}>
+                  <RouteMap
+                    fromLabel={form.fromVillage}
+                    toLabel={form.toHospital}
+                    initialOriginCoords={originCoords}
+                    height={200}
+                  />
                 </div>
               </div>
             )}
